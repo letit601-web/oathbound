@@ -19,6 +19,7 @@
  <path d="M110 136 Q120 139 132 134" fill="none" stroke="#8e6a58" stroke-width="2" stroke-linecap="round"/>
  
  <path d="M78 98 L72 72 L84 76 L80 56 L99 60 L102 40 L116 49 L131 34 L139 49 L157 44 L157 60 L171 66 L160 84 L155 111 L145 90 L144 72 L129 83 L132 62 L111 83 L113 66 L93 90 L88 109Z" fill="#aea998" stroke="#323d35" stroke-width="2.5" stroke-linejoin="round"/>
+ 
  <path d="M88 73 Q105 51 126 51 M99 65 Q122 48 142 54 M141 60 L152 76" fill="none" stroke="#d4c9ae" stroke-width="3" opacity=".65" stroke-linecap="round"/>
  
  <path d="M89 163 Q113 179 146 163 L153 183 L125 201 L92 187 L80 180Z" fill="#d4b26b" stroke="#6e6d4f" stroke-width="2"/>

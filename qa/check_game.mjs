@@ -40,38 +40,40 @@ const rules = await page.evaluate(() => {
   const s = Oathbound.getState();
   const byId = id => s.units.find(u => u.id === id) || null;
   return {
-    finRange: byId('fin').range, bowmanRange: byId('bowman').range,
-    elian: { heal: byId('elian').heal, healRange: byId('elian').healRange },
+    archerRange: byId('bandit-archer').range, infantryRange: byId('bandit').range,
+    boss: byId('zheng').boss === true,
     levels: s.units.filter(u => u.team === 'p').map(u => ({ id: u.id, level: u.level, exp: u.exp })),
+    partyCards: [...document.querySelectorAll('[data-ally]')].map(n => n.dataset.ally),
     expBarVisible: !!document.querySelector('.unit-health .exp-row'),
     levelBannerPresent: !!document.getElementById('levelBanner')
   };
 });
-ok('range: archer (핀) shoots 2 spaces', JSON.stringify(rules.finRange) === '[2,2]', JSON.stringify(rules.finRange));
-ok('range: bandit archer shoots 2 spaces', JSON.stringify(rules.bowmanRange) === '[2,2]', JSON.stringify(rules.bowmanRange));
-ok('range: healer heals 1 space', rules.elian.healRange === 1 && rules.elian.heal === 8, JSON.stringify(rules.elian));
+ok('range: Yellow Turban archer shoots 2 spaces', JSON.stringify(rules.archerRange) === '[2,2]', JSON.stringify(rules.archerRange));
+ok('range: Yellow Turban infantry fights at 1 space', JSON.stringify(rules.infantryRange) === '[1,1]', JSON.stringify(rules.infantryRange));
+ok('boss: Zheng Yuanzhi holds the camp', rules.boss);
 ok('exp: allies start at Lv.1 with 0 EXP', rules.levels.every(u => u.level === 1 && u.exp === 0), JSON.stringify(rules.levels));
+ok('party: three commandable cards (Liu Bei, Guan Yu, Zhang Fei)', JSON.stringify(rules.partyCards) === '["liubei","guanyu","zhangfei"]', JSON.stringify(rules.partyCards));
 ok('exp: EXP bar renders in the unit panel and the level banner exists', rules.expBarVisible && rules.levelBannerPresent);
 
 // 2. every spawn sits on walkable terrain
-const units = await page.evaluate(() => Oathbound.getState().units.map(u => ({ id: u.id, x: u.x, y: u.y, team: u.team })));
-ok('units: 3 allies + 4 bandits deployed', units.length === 7, units.map(u => u.id).join(','));
-ok('units: exactly one boss in the camp', units.filter(u => u.id === 'boss').length === 1);
+const units = await page.evaluate(() => Oathbound.getState().units.map(u => ({ id: u.id, x: u.x, y: u.y, team: u.team, npc: !!u.npc })));
+ok('units: 3 sworn brothers + 1 allied NPC + 4 Yellow Turbans', units.length === 8, units.map(u => u.id).join(','));
+ok('units: 정원지 is the only boss', units.filter(u => u.id === 'zheng').length === 1 && units.filter(u => u.npc).length === 1, JSON.stringify(units.map(u => [u.id, u.npc])));
 ok('units: no spawn on the tree wall (#)', units.every(u => boot.map[u.y][u.x] !== '#'), units.filter(u => boot.map[u.y][u.x] === '#').map(u => u.id).join(',') || 'none');
 
 // 3. pathing: tree wall blocks ground units, flight passes over it
-const groundReach = await page.evaluate(() => Oathbound.reachOf('aren'));
-ok('pathing: Aren cannot reach the tree wall', groundReach.length > 0 && !groundReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === '#'; }), `${groundReach.length} reachable cells`);
-const flyReach = await page.evaluate(() => Oathbound.reachOf('fin'));
-ok('pathing: flying scout can cross the tree wall', flyReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === '#'; }), `${flyReach.length} reachable cells`);
+const groundReach = await page.evaluate(() => Oathbound.reachOf('liubei'));
+ok('pathing: Liu Bei cannot reach the tree wall', groundReach.length > 0 && !groundReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === '#'; }), `${groundReach.length} reachable cells`);
+const npcOrder = await page.evaluate(() => { Oathbound.select('yuyan'); return Oathbound.getState().selected; });
+ok('npc: Liu Yan cannot be ordered', npcOrder === null || npcOrder === undefined, JSON.stringify(npcOrder));
 
 // 4. move to the trailhead cell next to the bandit scout, then attack it
-await page.evaluate(() => document.querySelector('[data-ally="aren"]').click());
+await page.evaluate(() => document.querySelector('[data-ally="liubei"]').click());
 await wait(200);
 await cellClick(7, 7);
 await wait(800);
-let st = await page.evaluate(() => { const s = Oathbound.getState(); const a = s.units.find(u => u.id === 'aren'); return { mode: s.mode, x: a.x, y: a.y }; });
-ok('move: Aren reaches E·08 next to the bandit scout', st.x === 7 && st.y === 7, JSON.stringify(st));
+let st = await page.evaluate(() => { const s = Oathbound.getState(); const a = s.units.find(u => u.id === 'liubei'); return { mode: s.mode, x: a.x, y: a.y }; });
+ok('move: Liu Bei reaches E·08 next to the Yellow Turban', st.x === 7 && st.y === 7, JSON.stringify(st));
 ok('move: action menu opens after moving', st.mode === 'action');
 
 const attackBtn = await page.evaluate(() => { const b = document.querySelector('#actionMenu [data-act="attack"]'); return b ? !b.classList.contains('is-off') : false; });
@@ -83,12 +85,12 @@ if (attackBtn) {
   const rect = await page.evaluate(() => { const b = document.getElementById('world').getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
   await page.mouse.move(rect.x + rect.w * (8.5 / 18), rect.y + rect.h * (7.5 / 10));
   await wait(300);
-  const hasForecast = await page.evaluate(() => !document.getElementById('forecastPop').hidden && Oathbound.getState().previewId === 'raider');
+  const hasForecast = await page.evaluate(() => !document.getElementById('forecastPop').hidden && Oathbound.getState().previewId === 'bandit');
   ok('combat: forecast card appears when hovering the target', hasForecast);
-  const before = await page.evaluate(() => Oathbound.getState().units.find(u => u.id === 'raider').hp);
+  const before = await page.evaluate(() => Oathbound.getState().units.find(u => u.id === 'bandit').hp);
   await cellClick(8, 7);
   await wait(2300);
-  const after = await page.evaluate(() => { const s = Oathbound.getState(); return { hp: s.units.find(u => u.id === 'raider').hp, aren: s.units.find(u => u.id === 'aren') }; });
+  const after = await page.evaluate(() => { const s = Oathbound.getState(); return { hp: s.units.find(u => u.id === 'bandit').hp, aren: s.units.find(u => u.id === 'liubei') }; });
   ok('combat: attack resolves and damages the bandit', after.hp < before, `${before} → ${after.hp}`);
   ok('exp: attacking grants EXP (hit or KO reward)', after.aren.exp > 0 || after.aren.level > 1, `Lv.${after.aren.level} EXP ${after.aren.exp}`);
 }
@@ -102,12 +104,12 @@ ok('turn: enemy phase resolves and returns control on turn 2', turn === 2, `turn
 
 // 6. save + reload
 await wait(400);
-const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_plains_v1'); return raw ? JSON.parse(raw) : null; });
-ok('save: plains save slot written', !!saved && saved.version === 3, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
+const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_sanguo_v1'); return raw ? JSON.parse(raw) : null; });
+ok('save: sanguo save slot written', !!saved && saved.version === 4, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
 ok('save: save file carries level and EXP', !!saved && saved.units.every(u => Number.isFinite(u.level) && Number.isFinite(u.exp)));
 await page.reload({ waitUntil: 'networkidle0' });
 await wait(700);
-const restored = await page.evaluate(() => ({ turn: Oathbound.getState().turn, aren: Oathbound.getState().units.find(u => u.id === 'aren') }));
+const restored = await page.evaluate(() => ({ turn: Oathbound.getState().turn, aren: Oathbound.getState().units.find(u => u.id === 'liubei') }));
 ok('save: state restored after reload', restored.turn === 2 && restored.aren.x === 7 && restored.aren.y === 7, JSON.stringify({ turn: restored.turn, aren: [restored.aren.x, restored.aren.y] }));
 ok('save: level and EXP persist across reload', restored.aren.level >= 1 && Number.isFinite(restored.aren.exp), `Lv.${restored.aren.level} EXP ${restored.aren.exp}`);
 
@@ -122,15 +124,15 @@ for (const name of panels) {
 
 // 7b. level-up: feed 10 EXP repeatedly (a normal attack each time) until the level rises
 const lvBefore = await page.evaluate(() => {
-  const a = Oathbound.getState().units.find(u => u.id === 'aren');
+  const a = Oathbound.getState().units.find(u => u.id === 'liubei');
   return { level: a.level, max: a.max, atk: a.atk, def: a.def, spd: a.spd };
 });
 const levelResults = await page.evaluate(async () => {
   const out = [];
-  for (let i = 0; i < 10; i++) out.push(await Oathbound.grantExp('aren', 'hit'));
+  for (let i = 0; i < 10; i++) out.push(await Oathbound.grantExp('liubei', 'hit'));
   return out.filter(Boolean);
 });
-const lvAfter = await page.evaluate(async () => { const a = Oathbound.getState().units.find(u => u.id === 'aren'); const target = Oathbound.getState().units.find(u => u.id === 'aren'); const b = () => document.querySelector('.level-banner'); return { level: a.level, exp: a.exp, max: a.max, atk: a.atk, def: a.def, spd: a.spd, banner: !!b() && b().innerHTML.length > 0 }; });
+const lvAfter = await page.evaluate(async () => { const a = Oathbound.getState().units.find(u => u.id === 'liubei'); const target = Oathbound.getState().units.find(u => u.id === 'liubei'); const b = () => document.querySelector('.level-banner'); return { level: a.level, exp: a.exp, max: a.max, atk: a.atk, def: a.def, spd: a.spd, banner: !!b() && b().innerHTML.length > 0 }; });
 const deltas = ['max', 'atk', 'def', 'spd'].map(k => lvAfter[k] - lvBefore[k]);
 const gainedLevels = lvAfter.level - lvBefore.level;
 ok('level: reaching 100 EXP raises the level', gainedLevels >= 1, `Lv.${lvBefore.level} → Lv.${lvAfter.level}, EXP ${lvAfter.exp}`);
@@ -142,8 +144,8 @@ ok('level: level-up banner renders the gains', lvAfter.banner);
 const rewards = await page.evaluate(() => {
   const base = Oathbound.getState();
   const read = id => Oathbound.getState().units.find(u => u.id === id).exp;
-  const startExp = read('elian');
-  Oathbound.grantExp('elian', 'heal'); const afterHeal = read('elian');
+  const startExp = read('guanyu');
+  Oathbound.grantExp('guanyu', 'heal'); const afterHeal = read('guanyu');
   return { heal: (afterHeal - startExp + 100) % 100 };
 });
 ok('exp: a heal grants 10 EXP to the healer', rewards.heal === 10, JSON.stringify(rewards));

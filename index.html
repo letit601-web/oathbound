@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#131b1d">
-  <meta name="description" content="서약의 궤적 — 수림에 둘러싸인 카르킨 평원에서 시작하는 카드 전술 RPG. 도적 야영지를 무너뜨리고 검은 송곳니를 쓰러뜨리세요.">
-  <title>제1장 · 바람의 평원 | OATHBOUND</title>
+  <meta name="description" content="서약의 궤적 — 도원결의의 세 형제가 황건적에 맞서는 삼국지 카드 전술 RPG. 탁군 평야에서 정원지의 본진을 무너뜨리세요.">
+  <title>제1장 · 황건적 토벌 | OATHBOUND</title>
   <link rel="icon" type="image/svg+xml" href="assets/crest.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,20 +68,20 @@
 </nav>
 <main class="app-main">
   <section class="chapter-heading" aria-labelledby="chapterTitle">
-    <div class="chapter-number"><span>CHAPTER</span>01</div><div class="chapter-heading-copy"><div class="eyebrow">THE FIRST OATH <span>—</span> 여정의 시작</div><h1 id="chapterTitle">바람의 평원</h1><p>수림을 지나 야영지로 이어지는, 첫 번째 평원 전투.</p></div>
-    <div class="heading-actions"><span class="weather"><svg class="icon"><use href="#i-sun"/></svg> 맑음 <i></i> 카르킨 평원</span><button class="subtle-button" data-panel="guide"><svg class="icon"><use href="#i-book"/></svg> 전술 가이드</button></div>
+    <div class="chapter-number"><span>CHAPTER</span>01</div><div class="chapter-heading-copy"><div class="eyebrow">THE OATH AT THE PEACH GARDEN <span>—</span> 제1장 · 황건적 토벌</div><h1 id="chapterTitle">도원결의</h1><p>복숭아 동산에서 맺은 의리로, 탁군 평야의 황건적을 꺾다.</p></div>
+    <div class="heading-actions"><span class="weather"><svg class="icon"><use href="#i-sun"/></svg> 맑음 <i></i> 탁군 평야</span><button class="subtle-button" data-panel="guide"><svg class="icon"><use href="#i-book"/></svg> 전술 가이드</button></div>
   </section>
   <section class="battlefield-layout" aria-label="제1장 전술 전장">
     <div class="battlefield-column">
       <article class="map-frame">
-        <div class="map-topbar"><div class="map-location"><svg class="icon"><use href="#i-compass"/></svg><strong>카르킨 평원</strong><span>/</span><span>수림의 가장자리</span></div><div class="map-topbar-right"><span class="map-size">18 × 10</span><span class="live-indicator"></span> 전투 진행 중</div></div>
-        <div class="map-stage" id="mapStage" tabindex="0" aria-label="전장 지도. 동료를 선택한 후 이동할 칸을 클릭하세요.">
+        <div class="map-topbar"><div class="map-location"><svg class="icon"><use href="#i-compass"/></svg><strong>탁군 평야</strong><span>/</span><span>복숭아 동산 북쪽</span></div><div class="map-topbar-right"><span class="map-size">18 × 10</span><span class="live-indicator"></span> 전투 진행 중</div></div>
+        <div class="map-stage" id="mapStage" tabindex="0" aria-label="전장 지도. 장수를 선택한 후 이동할 칸을 클릭하세요.">
           <div class="world" id="world">
-            <img class="map-art" src="assets/plains-map.png" alt="사방을 둘러싼 수림과 가운데 펼쳐진 초록 평원, 북동쪽의 도적 야영지 천막과 마차가 보이는 픽셀 아트 전장" draggable="false">
-            <div class="map-label plains-label"><span>카르킨 평원</span><em>The Karkin Plain</em><i></i></div>
+            <img class="map-art" src="assets/plains-map.png" alt="사방을 둘러싼 수림과 가운데 펼쳐진 탁군 평야, 북동쪽 황건적 본진의 천막과 마차가 보이는 픽셀 아트 전장" draggable="false">
+            <div class="map-label plains-label"><span>탁군 평야</span><em>The Tagun Plain</em><i></i></div>
             <div class="map-label forest-label"><span>바람결 수림</span><em>Whispering Wood</em></div>
-            <div class="map-label kingdom-label"><svg class="icon"><use href="#i-flag"/></svg><span>검은 송곳니 야영지</span></div>
-            <div class="landing-label"><svg class="icon"><use href="#i-flag"/></svg> 진군 지점</div>
+            <div class="map-label kingdom-label"><svg class="icon"><use href="#i-flag"/></svg><span>황건적 본진</span></div>
+            <div class="landing-label"><svg class="icon"><use href="#i-flag"/></svg> 의병 진군 지점</div>
             <canvas id="tacticalOverlay" width="1152" height="640" aria-hidden="true"></canvas>
             <div id="units" class="units"></div><div id="mapEffects" class="map-effects" aria-hidden="true"></div>
             <div id="actionMenu" class="action-pop" role="menu" aria-label="행동 선택" hidden></div>
@@ -91,20 +91,20 @@
           <div class="map-vignette"></div>
           <div class="north-compass" aria-hidden="true"><span>N</span><svg width="35" height="46" viewBox="0 0 35 46"><path d="M17.5 3 24 32 17.5 26 11 32 17.5 3Z" fill="#e2d3aa" opacity=".85"/><path d="m17.5 26 0-23L24 32Z" fill="#73877a"/><path d="M3 25h29M17.5 14v27" stroke="#d5cba9" opacity=".5" stroke-width=".6"/></svg></div>
           <div class="map-toggle-group"><button id="gridToggle" class="map-toggle" aria-pressed="false" title="격자 표시 (G)"><svg class="icon"><use href="#i-grid"/></svg><span>격자</span></button><button id="threatToggle" class="map-toggle" aria-pressed="false" title="적 위협 범위 (V)"><svg class="icon"><use href="#i-eye"/></svg><span>위협 범위</span></button></div>
-          <div class="terrain-legend" aria-label="지형 범례"><span><i class="legend-plains"></i>평지</span><span><i class="legend-forest"></i>수풀</span><span><i class="legend-camp"></i>야영지</span><span><i class="legend-woods"></i>수림</span><span><i class="legend-move"></i>이동</span><span><i class="legend-danger"></i>적 사거리</span></div>
+          <div class="terrain-legend" aria-label="지형 범례"><span><i class="legend-plains"></i>평야</span><span><i class="legend-forest"></i>갈대 수풀</span><span><i class="legend-camp"></i>황건 본진</span><span><i class="legend-woods"></i>수림</span><span><i class="legend-move"></i>이동</span><span><i class="legend-danger"></i>적 사거리</span></div>
           <button class="map-focus-button" id="focusMap" aria-label="지도 전체 보기" title="지도 전체 보기"><svg class="icon"><use href="#i-expand"/></svg></button>
           <div class="phase-banner" id="phaseBanner" aria-live="polite"><span>PLAYER PHASE</span><strong>아군 페이즈</strong></div>
           <div class="map-loading" id="mapLoading"><svg class="icon"><use href="#i-crown"/></svg><span>전장을 펼치는 중…</span></div>
         </div>
-        <div class="map-footer"><div class="terrain-detail" id="terrainDetail"><span class="terrain-icon"><svg class="icon"><use href="#i-grass"/></svg></span><strong>평지</strong><span class="terrain-stat">이동 1 <i>·</i> 방어 +0 <i>·</i> 회피 +0%</span></div><div class="zoom-controls"><span id="tileCoordinate">E · 08</span><i></i><button class="icon-button" id="zoomOut" aria-label="지도 축소"><svg class="icon"><use href="#i-minus"/></svg></button><button id="zoomReset" title="확대율 초기화">100%</button><button class="icon-button" id="zoomIn" aria-label="지도 확대"><svg class="icon"><use href="#i-plus"/></svg></button></div></div>
+        <div class="map-footer"><div class="terrain-detail" id="terrainDetail"><span class="terrain-icon"><svg class="icon"><use href="#i-grass"/></svg></span><strong>평야</strong><span class="terrain-stat">이동 1 <i>·</i> 방어 +0 <i>·</i> 회피 +0%</span></div><div class="zoom-controls"><span id="tileCoordinate">E · 08</span><i></i><button class="icon-button" id="zoomOut" aria-label="지도 축소"><svg class="icon"><use href="#i-minus"/></svg></button><button id="zoomReset" title="확대율 초기화">100%</button><button class="icon-button" id="zoomIn" aria-label="지도 확대"><svg class="icon"><use href="#i-plus"/></svg></button></div></div>
       </article>
-      <section class="party-section" aria-label="출전 동료"><div class="party-heading"><h2>출전 동료 <span id="partyCount">3 <i>/ 3</i></span></h2><div><span class="ready-dot"></span><span id="readyCount">3명 행동 가능</span><span class="party-hint">동료를 선택해 명령하세요</span></div></div><div class="party-roster" id="partyRoster"></div></section>
+      <section class="party-section" aria-label="출전 장수"><div class="party-heading"><h2>출전 장수 <span id="partyCount">3 <i>/ 3</i></span></h2><div><span class="ready-dot"></span><span id="readyCount">3명 행동 가능</span><span class="party-hint">장수를 선택해 명령하세요</span></div></div><div class="party-roster" id="partyRoster"></div></section>
     </div>
     <aside class="command-panel" aria-label="작전 지휘 패널">
       <div class="turn-status"><div class="turn-number"><span>TURN</span><strong id="turnNumber">01</strong></div><div class="phase-status"><span id="phaseEnglish">PLAYER PHASE</span><strong id="phaseKorean"><i></i>아군 페이즈</strong></div><svg class="icon turn-sigil"><use href="#i-feather"/></svg></div>
-      <section class="mission-panel panel"><div class="panel-heading"><h2>작전 목표</h2><span class="small-caps">MISSION 01</span></div><div class="primary-objective"><span class="objective-diamond"><svg class="icon"><use href="#i-flag"/></svg></span><div><strong>검은 송곳니 처치</strong><p>북동쪽 야영지를 무너뜨리세요.</p></div></div><div class="mission-condition"><span><i class="condition-dot gold"></i>승리<span>산적 두목 격파</span></span><span><i class="condition-dot red"></i>패배<span>아렌 전투불능</span></span></div></section>
+      <section class="mission-panel panel"><div class="panel-heading"><h2>작전 목표</h2><span class="small-caps">MISSION 01</span></div><div class="primary-objective"><span class="objective-diamond"><svg class="icon"><use href="#i-flag"/></svg></span><div><strong>정원지 격파</strong><p>북동쪽 황건적 본진을 무너뜨리세요.</p></div></div><div class="mission-condition"><span><i class="condition-dot gold"></i>승리<span>황건적 두목 정원지 격파</span></span><span><i class="condition-dot red"></i>패배<span>유비 전투불능</span></span></div></section>
       <section class="unit-panel panel" id="unitPanel" aria-label="선택한 유닛 정보"></section>
-      <div class="command-bottom"><div class="turn-hint" id="turnHint"><span class="ready-dot"></span> 아직 행동하지 않은 동료가 3명 있습니다.</div><button class="end-turn-button" id="endTurn"><svg class="icon"><use href="#i-flag"/></svg><span>턴 종료</span><kbd>SPACE</kbd><svg class="icon"><use href="#i-arrow"/></svg></button><button class="battle-log-button" data-panel="log"><svg class="icon"><use href="#i-log"/></svg> 전투 기록<span id="lastLog">카르킨 평원에 도착했습니다.</span><svg class="icon"><use href="#i-chevron"/></svg></button></div>
+      <div class="command-bottom"><div class="turn-hint" id="turnHint"><span class="ready-dot"></span> 아직 행동하지 않은 형제가 3명 있습니다.</div><button class="end-turn-button" id="endTurn"><svg class="icon"><use href="#i-flag"/></svg><span>턴 종료</span><kbd>SPACE</kbd><svg class="icon"><use href="#i-arrow"/></svg></button><button class="battle-log-button" data-panel="log"><svg class="icon"><use href="#i-log"/></svg> 전투 기록<span id="lastLog">탁군 평야에 도착했습니다.</span><svg class="icon"><use href="#i-chevron"/></svg></button></div>
     </aside>
   </section>
   <footer class="app-footer"><div class="control-hints"><span><span class="mouse-icon"></span> 선택 / 이동</span><span><span class="mouse-icon right"></span> 취소</span><span><kbd>G</kbd> 격자</span><span><kbd>V</kbd> 위협 범위</span><span class="desktop-hint"><kbd>W A S D</kbd> 지도 이동</span><span class="drag-hint">드래그 지도 이동</span></div><button data-panel="credits">에셋 크레딧<svg class="icon"><use href="#i-link"/></svg></button></footer>
