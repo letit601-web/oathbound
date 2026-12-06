@@ -30,8 +30,9 @@ await page.goto(PAGE_URL, { waitUntil: 'networkidle0' });
 await wait(700);
 
 // 1. boot
-const boot = await page.evaluate(() => ({ turn: Oathbound.getState().turn, map: Oathbound.terrain, guide: Oathbound.getState().guide }));
-ok('boot: turn 1 with clean state', boot.turn === 1 && boot.guide === 0, JSON.stringify({ turn: boot.turn, guide: boot.guide }));
+const boot = await page.evaluate(() => ({ turn: Oathbound.getState().turn, map: Oathbound.terrain, hasTutorial: !!document.querySelector('.tutorial-panel') }));
+ok('boot: turn 1 with clean state', boot.turn === 1, JSON.stringify({ turn: boot.turn }));
+ok('boot: no tutorial panel in the command sidebar', boot.hasTutorial === false);
 ok('boot: in-game terrain matches assets/terrain.json', JSON.stringify(boot.map) === JSON.stringify(terrain), `${boot.map.length} rows`);
 
 // 2. every spawn sits on walkable terrain
@@ -46,15 +47,14 @@ ok('pathing: Aren cannot reach the tree wall', groundReach.length > 0 && !ground
 const flyReach = await page.evaluate(() => Oathbound.reachOf('fin'));
 ok('pathing: flying scout can cross the tree wall', flyReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === '#'; }), `${flyReach.length} reachable cells`);
 
-// 4. guided move to the marker cell, then attack the bandit scout
+// 4. move to the trailhead cell next to the bandit scout, then attack it
 await page.evaluate(() => document.querySelector('[data-ally="aren"]').click());
 await wait(200);
 await cellClick(7, 7);
 await wait(800);
-let st = await page.evaluate(() => { const s = Oathbound.getState(); const a = s.units.find(u => u.id === 'aren'); return { mode: s.mode, x: a.x, y: a.y, guide: s.guide }; });
-ok('move: Aren reaches the marker cell E·08', st.x === 7 && st.y === 7, JSON.stringify(st));
+let st = await page.evaluate(() => { const s = Oathbound.getState(); const a = s.units.find(u => u.id === 'aren'); return { mode: s.mode, x: a.x, y: a.y }; });
+ok('move: Aren reaches E·08 next to the bandit scout', st.x === 7 && st.y === 7, JSON.stringify(st));
 ok('move: action menu opens after moving', st.mode === 'action');
-ok('tutorial: advances past step 1 after the guided move', st.guide >= 1);
 
 const attackBtn = await page.evaluate(() => { const b = document.querySelector('#actionMenu [data-act="attack"]'); return b ? !b.classList.contains('is-off') : false; });
 ok('combat: attack action enabled next to the bandit', attackBtn);
@@ -70,9 +70,8 @@ if (attackBtn) {
   const before = await page.evaluate(() => Oathbound.getState().units.find(u => u.id === 'raider').hp);
   await cellClick(8, 7);
   await wait(2300);
-  const after = await page.evaluate(() => ({ hp: Oathbound.getState().units.find(u => u.id === 'raider').hp, guide: Oathbound.getState().guide }));
+  const after = await page.evaluate(() => ({ hp: Oathbound.getState().units.find(u => u.id === 'raider').hp }));
   ok('combat: attack resolves and damages the bandit', after.hp < before, `${before} → ${after.hp}`);
-  ok('tutorial: advances to the forecast step', after.guide >= 2);
 }
 
 // 5. enemy phase (wait for any pending auto turn transition before clicking)

@@ -68,7 +68,7 @@
 </nav>
 <main class="app-main">
   <section class="chapter-heading" aria-labelledby="chapterTitle">
-    <div class="chapter-number"><span>CHAPTER</span>01</div><div class="chapter-heading-copy"><div class="eyebrow">THE FIRST OATH <span>—</span> 여정의 시작</div><h1 id="chapterTitle">바람의 평원 <span class="tutorial-tag">튜토리얼</span></h1><p>수림을 지나 야영지로 이어지는, 첫 번째 평원 전투.</p></div>
+    <div class="chapter-number"><span>CHAPTER</span>01</div><div class="chapter-heading-copy"><div class="eyebrow">THE FIRST OATH <span>—</span> 여정의 시작</div><h1 id="chapterTitle">바람의 평원</h1><p>수림을 지나 야영지로 이어지는, 첫 번째 평원 전투.</p></div>
     <div class="heading-actions"><span class="weather"><svg class="icon"><use href="#i-sun"/></svg> 맑음 <i></i> 카르킨 평원</span><button class="subtle-button" data-panel="guide"><svg class="icon"><use href="#i-book"/></svg> 전술 가이드</button></div>
   </section>
   <section class="battlefield-layout" aria-label="제1장 전술 전장">
@@ -83,7 +83,6 @@
             <div class="map-label kingdom-label"><svg class="icon"><use href="#i-flag"/></svg><span>검은 송곳니 야영지</span></div>
             <div class="landing-label"><svg class="icon"><use href="#i-flag"/></svg> 진군 지점</div>
             <canvas id="tacticalOverlay" width="1152" height="640" aria-hidden="true"></canvas>
-            <div class="guide-marker" id="guideMarker" aria-hidden="true"><span></span><i></i></div>
             <div id="units" class="units"></div><div id="mapEffects" class="map-effects" aria-hidden="true"></div>
             <div id="actionMenu" class="action-pop" role="menu" aria-label="행동 선택" hidden></div>
             <div id="forecastPop" class="forecast-pop" aria-live="polite" hidden></div>
@@ -103,7 +102,6 @@
     <aside class="command-panel" aria-label="작전 지휘 패널">
       <div class="turn-status"><div class="turn-number"><span>TURN</span><strong id="turnNumber">01</strong></div><div class="phase-status"><span id="phaseEnglish">PLAYER PHASE</span><strong id="phaseKorean"><i></i>아군 페이즈</strong></div><svg class="icon turn-sigil"><use href="#i-feather"/></svg></div>
       <section class="mission-panel panel"><div class="panel-heading"><h2>작전 목표</h2><span class="small-caps">MISSION 01</span></div><div class="primary-objective"><span class="objective-diamond"><svg class="icon"><use href="#i-flag"/></svg></span><div><strong>검은 송곳니 처치</strong><p>북동쪽 야영지를 무너뜨리세요.</p></div></div><div class="mission-condition"><span><i class="condition-dot gold"></i>승리<span>산적 두목 격파</span></span><span><i class="condition-dot red"></i>패배<span>아렌 전투불능</span></span></div></section>
-      <section class="tutorial-panel panel" aria-live="polite"><div class="tutorial-header"><span><svg class="icon"><use href="#i-book"/></svg> 전술의 첫걸음</span><span><b id="tutorialCurrent">01</b> <i>/ 05</i></span></div><div class="tutorial-progress" id="tutorialProgress"><i class="active"></i><i></i><i></i><i></i><i></i></div><h3 id="tutorialTitle">첫 발을 내딛다</h3><p id="tutorialText"><strong>아렌</strong>을 선택한 뒤, 금빛으로 표시된 칸으로 이동하세요.</p><button id="tutorialCue">이동할 위치 확인<svg class="icon"><use href="#i-arrow"/></svg></button></section>
       <section class="unit-panel panel" id="unitPanel" aria-label="선택한 유닛 정보"></section>
       <div class="command-bottom"><div class="turn-hint" id="turnHint"><span class="ready-dot"></span> 아직 행동하지 않은 동료가 3명 있습니다.</div><button class="end-turn-button" id="endTurn"><svg class="icon"><use href="#i-flag"/></svg><span>턴 종료</span><kbd>SPACE</kbd><svg class="icon"><use href="#i-arrow"/></svg></button><button class="battle-log-button" data-panel="log"><svg class="icon"><use href="#i-log"/></svg> 전투 기록<span id="lastLog">카르킨 평원에 도착했습니다.</span><svg class="icon"><use href="#i-chevron"/></svg></button></div>
     </aside>
