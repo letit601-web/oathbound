@@ -3,13 +3,17 @@
   const $ = id => document.getElementById(id);
   const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const MW = 18, MH = 10, CW = 32, W = MW * CW, H = MH * CW;
-  // 제1장 전장: 황건적이 웅크린 탁군 평야. 사방을 수림이 감싸고, 북동쪽 언덕에 황건적 본진이 있다.
-  const MAP = ['##################','###...f......f.###','##..f.f...ccc...##','#.....f..ccc.f..#.','#..f.....f.c..f..#','#....f..f...f....#','#...f.....f...ff.#','##....f.........##','###..f.f.....f.###','##################'];
+  // 제2장 전장: 광종성. 성벽을 두른 황건적 본거지 앞에서 의병이 진을 쳤다.
+  // 동쪽 성벽(D) 안쪽은 성 안 광장(c)이고, 해자(w)는 기병이 건널 수 없어 보병이 다리를 건너야 한다.
+  const MAP = ['##################','#.........w.DDDDD#','#..f......w.DcccD#','#.....f.f.w.DcccD#','#.f..f....w.DcccD#','#...........DcccD#','#......f....gcccD#','#.f.....f.w.DcccD#','#.....f...w.DDDDD#','##################'];
   const TERRAIN = {
-    '.': { name: '평야', icon: 'grass', move: 1, def: 0, evade: 0, desc: '시야가 트인 들판. 모든 장수가 이동력 1로 자유롭게 움직입니다.' },
-    f: { name: '갈대 수풀', icon: 'tree', move: 2, def: 0, evade: 20, desc: '이동력 2를 소모하지만 회피 +20%를 얻습니다. 몸을 숨기고 적을 기다리세요.' },
-    c: { name: '황건적 본진', icon: 'flag', move: 1, def: 1, evade: 10, desc: '황건적의 본진. 방어 +1, 회피 +10%를 얻습니다.' },
-    '#': { name: '수림', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '빽빽한 나무가 길을 막습니다. 모든 장수는 통과할 수 없습니다.' }
+    '.': { name: '평야', icon: 'grass', move: 1, def: 0, evade: 0, desc: '평지. 모든 장수가 이동력 1로 움직입니다.' },
+    f: { name: '갈대밭', icon: 'tree', move: 2, def: 0, evade: 15, desc: '이동력 2를 쓰고 회피 +15%를 얻습니다. 갈대에 몸을 숨겨 성벽에 다가가세요.' },
+    w: { name: '해자', icon: 'link', move: 3, def: -1, evade: 0, desc: '이동력 3 소모, 방어 -1. 기병은 해자를 건널 수 없습니다.' },
+    D: { name: '성벽', icon: 'castle', move: '불가', def: 0, evade: 0, desc: '광종성의 성벽. 성문(g)으로만 성 안에 들어갈 수 있습니다.' },
+    g: { name: '성문', icon: 'castle', move: 1, def: 1, evade: 0, desc: '광종성 서쪽 성문. 여기로 성 안에 들어갈 수 있습니다.' },
+    c: { name: '성 안 광장', icon: 'flag', move: 1, def: 1, evade: 10, desc: '광종성 안 광장. 방어 +1, 회피 +10%. 사방에 황건의 깃발이 꽂혀 있습니다.' },
+    '#': { name: '수림', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '빽빽한 수림은 어떤 장수도 통과할 수 없습니다.' }
   };
   const U = (id, name, en, role, roleIcon, hp, atk, def, spd, mv, range, x, y, extra = {}) => ({ id, name, en, role, roleIcon, hp, max: hp, atk, def, spd, mv, range, x, y, team: 'p', done: false, portrait: id, level: 1, exp: 0, gains: {}, ...extra });
   // 성장률(%) — 파이어 엠블렘처럼 레벨업 때마다 확률 판정으로 능력치가 오릅니다.
@@ -17,7 +21,8 @@
     liubei: { hp: 65, atk: 45, def: 40, spd: 45 },
     guanyu: { hp: 70, atk: 55, def: 40, spd: 40 },
     zhangfei: { hp: 85, atk: 60, def: 30, spd: 30 },
-    yuyan: { hp: 45, atk: 30, def: 35, spd: 30 }
+    luzhi: { hp: 40, atk: 25, def: 35, spd: 30 },
+    gongsun: { hp: 65, atk: 50, def: 40, spd: 55 }
   };
   const growthOf = u => GROWTHS[u.id] || { hp: 55, atk: 45, def: 30, spd: 45 };
   const EXP_MAX = 100, LEVEL_MAX = 40, CHAPTER_MAX = 30;
@@ -25,32 +30,42 @@
   const BASE_EXP = 10;            // 공격·회복 1회당 기본 경험치
   const KO_BONUS = 18;            // 적 처치 추가 경험치
   const BOSS_BONUS = 50;          // 두목 처치 별도 보상
-  const BOSS_LEVEL = 6;           // 제1장 정원지의 레벨
+  const BOSS_LEVEL = 7;           // 제2장 쌍두목(장보·장량)의 레벨
   const xpGain = (kind = 'hit') => kind === 'boss' ? BASE_EXP + BOSS_BONUS : kind === 'ko' ? BASE_EXP + KO_BONUS : BASE_EXP;
   const ALL_UNITS = [
-    U('liubei', '유비', 'LIU BEI', '인의의 형제 · 검', 'sword', 26, 9, 4, 7, 4, [1, 1], 4, 7, { lord: true, portrait: 'liubei', shortRole: '인의의 군주', bio: '한실의 종친을 자처하며 백성을 구하겠다는 뜻을 세운 의로운 지휘관. 관우·장비와 도원에서 맹세를 나눴다.' }),
-    U('guanyu', '관우', 'GUAN YU', '의절의 무장 · 청룡언월도', 'sword', 24, 10, 5, 6, 4, [1, 1], 5, 7, { portrait: 'guanyu', shortRole: '의절의 무장', bio: '긴 수염과 청룡언월도로 이름난 무장. 형제와의 의리를 목숨보다 귀하게 여긴다.' }),
-    U('zhangfei', '장비', 'ZHANG FEI', '맹렬한 창수 · 장팔사모', 'shield', 30, 11, 2, 5, 4, [1, 1], 3, 7, { portrait: 'zhangfei', shortRole: '맹렬한 창수', bio: '장팔사모를 휘두르는 맹장. 성급하지만 형제를 위한 용맹만큼은 전장에서 누구도 따르지 못한다.' }),
-    U('yuyan', '유언', 'LIU YAN', '유주 태수 · 아군 NPC', 'crown', 22, 6, 3, 5, 3, [1, 1], 4, 6, { portrait: 'yuyan', npc: true, shortRole: '유주 태수', bio: '유주를 다스리는 태수. 황건적의 기세를 꺾고자 관우·장비와 함께 도원결의한 유비를 군사로 맞아들였다.' }),
-    U('zheng', '정원지', 'ZHENG YUANZHI', '황건적 · 거병 두목', 'crown', 30, 8, 5, 5, 0, [1, 2], 11, 3, { team: 'e', portrait: 'zheng', boss: true, shortRole: '황건적 두목', level: 6 }),
-    U('deng', '등무', 'DENG MAO', '황건적 · 무리', 'shield', 22, 6, 5, 3, 2, [1, 1], 14, 4, { team: 'e', portrait: 'deng', shortRole: '황건적 무리', level: 4 }),
-    U('bandit', '황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 6, 3, 4, 3, [1, 1], 8, 7, { team: 'e', portrait: 'bandit', shortRole: '보병', level: 1 }),
-    U('bandit-archer', '황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 6, 1, 5, 3, [2, 2], 12, 6, { team: 'e', portrait: 'bandit-archer', shortRole: '궁병', level: 2 })
+    // 아군 (출격 3명)
+    U('liubei', '유비', 'LIU BEI', '인의 검병', 'sword', 27, 9, 4, 7, 5, [1, 1], 3, 7, { lord: true, portrait: 'liubei', shortRole: '검병', level: 3, bio: '도원결의의 맏형. 검 한 자루로 형제와 백성의 길을 연다.' }),
+    U('guanyu', '관우', 'GUAN YU', '의절의 기병', 'horse', 26, 10, 5, 8, 5, [1, 1], 2, 8, { portrait: 'guanyu', mounted: true, shortRole: '기병', level: 3, bio: '청룡언월도를 든 기병. 긴 수염과 붉은 얼굴로 적진을 가른다.' }),
+    U('zhangfei', '장비', 'ZHANG FEI', '맹렬한 창병', 'skill', 32, 11, 3, 5, 4, [1, 1], 4, 8, { portrait: 'zhangfei', shortRole: '창병', level: 3, bio: '장팔사모를 휘두르는 맹장. 성난 고함 한 번에 적의 진형이 무너진다.' }),
+    // 아군 지원 (NPC)
+    U('luzhi', '노식', 'LU ZHI', '학식의 힐러 · 아군 지원', 'heart', 20, 4, 3, 6, 4, [1, 1], 2, 6, { portrait: 'luzhi', npc: true, heal: 10, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노련한 지휘관. 황건적 토벌군의 후방에서 부상병을 돌본다.' }),
+    U('gongsun', '공손찬', 'GONGSUN ZAN', '백마의 기병 · 아군 지원', 'horse', 28, 9, 4, 9, 6, [1, 1], 4, 6, { portrait: 'gongsun', npc: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 이끄는 유주 최강의 기병. 노식의 휘하로 광종성에 합류했다.' }),
+    // 황건적 본대
+    U('jiao', '장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 34, 10, 5, 7, 4, [1, 2], 15, 4, { team: 'e', portrait: 'jiao', magic: true, level: 8, shortRole: '대현량사' }),
+    U('liang', '장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 32, 9, 6, 6, 0, [1, 2], 14, 6, { team: 'e', portrait: 'liang', boss: true, level: 7, shortRole: '인공장군' }),
+    U('bao', '장보', 'ZHANG BAO', '지공장군 · 광종성 수비장', 'crown', 30, 10, 6, 6, 0, [1, 1], 13, 5, { team: 'e', portrait: 'bao', boss: true, level: 7, shortRole: '지공장군' }),
+    U('bozai', '파재', 'BO CAI', '황건적 · 무리', 'shield', 24, 7, 5, 4, 3, [1, 1], 13, 3, { team: 'e', portrait: 'elite', level: 5, shortRole: '황건적 무리' }),
+    U('elite1', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 24, 8, 5, 5, 4, [1, 1], 11, 4, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
+    U('elite2', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'bow', 22, 8, 3, 6, 4, [2, 2], 9, 3, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
+    U('elite3', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 24, 8, 5, 5, 4, [1, 1], 8, 7, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' })
   ];
   // 도원결의: 유비·관우·장비 세 형제가 출격하고, 유주 태수 유언이 아군 NPC로 함께 섭니다.
   const RESERVE_IDS = [];
   const INITIAL_UNITS = ALL_UNITS.filter(u => !RESERVE_IDS.includes(u.id));
-  // 출격 3명만 명령 대상. 유언은 전장에 서 있는 아군 NPC라 조작할 수 없습니다.
+  // 출격 3명만 명령 대상. 노식·공손찬은 아군 지원 NPC라 매 턴 스스로 행동합니다.
   const ALLY_IDS = INITIAL_UNITS.filter(u => u.team === 'p' && !u.npc).map(u => u.id);
   const PARTY_IDS = ['liubei', 'guanyu', 'zhangfei'];
-  const SAVE_KEY = 'oathbound_sanguo_v1', SETTINGS_KEY = 'oathbound_settings_v3';
+  const GUEST_IDS = ['luzhi', 'gongsun'];   // 아군 지원 NPC
+  const BOSS_IDS = ['bao', 'liang'];         // 둘 다 격파해야 승리
+  const DEFEAT_IDS = ['liubei'];             // 유비 전투불능 시 패배
+  const SAVE_KEY = 'oathbound_sanguo_v2', SETTINGS_KEY = 'oathbound_settings_v3';
   const safeRead = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch { return fallback; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let settings = { sound: false, tips: true, motion: true, ...safeRead(SETTINGS_KEY, {}) };
-  const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'liubei', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false, logs: [{ turn: 1, msg: '탁군 평야에 도착했습니다. 황건적의 본진이 북동쪽 언덕에 있습니다.' }] });
+  const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'liubei', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false, logs: [{ turn: 1, msg: '광종성 아래에 당도했습니다. 황건적 본대가 성문을 굳게 닫고 있습니다.' }] });
   let S = freshState();
   const saved = safeRead(SAVE_KEY, null);
-  if (saved && saved.version === 4 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && MAP[u.y][u.x] !== '#') && !saved.over) {
+  if (saved && saved.version === 5 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && MAP[u.y][u.x] !== '#') && !saved.over) {
     S.units = saved.units.map(u => ({ ...u, level: Number.isFinite(u.level) ? u.level : 1, exp: Number.isFinite(u.exp) ? u.exp : 0, gains: u.gains || {} }));
     S.turn = saved.turn || 1; S.logs = saved.logs || S.logs;
   }
@@ -78,7 +93,7 @@
 
   function saveGame() {
     if (S.phase !== 'p' || S.busy) return;
-    safeWrite(SAVE_KEY, { version: 4, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
+    safeWrite(SAVE_KEY, { version: 5, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
   }
   function notify(message) {
     const t = $('toast'); t.querySelector('span').textContent = message; t.classList.add('visible');
@@ -158,8 +173,8 @@
   function terrainAt(x, y) { return TERRAIN[MAP[y]?.[x]] || TERRAIN['.']; }
   function moveCost(u, x, y) {
     const t = MAP[y][x];
-    if (u.fly) return 1;   // 핀은 수림 위를 날아간다
     if (t === '#') return Infinity;
+    if (t === 'w') return u.mounted ? Infinity : 3;   // 해자는 기병이 건널 수 없다
     if (t === 'f') return u.mounted ? 3 : 2;
     return 1;
   }
@@ -199,7 +214,7 @@
       node.style.zIndex = String(u.y + (S.selected === u.id ? 30 : 1));
       node.querySelector('.token-hp>span').style.width = `${u.hp / u.max * 100}%`;
       node.setAttribute('aria-label', `${u.team === 'e' ? '적' : u.npc ? '아군 NPC' : '아군 장수'} ${u.name}, ${u.role}, HP ${u.hp}/${u.max}${u.done ? ', 행동 완료' : ''}`);
-      node.setAttribute('title', `${u.name} · ${u.shortRole} | Lv.${String(u.team === 'e' ? (u.boss ? BOSS_LEVEL : 1) : u.level).padStart(2, '0')} | HP ${u.hp}/${u.max}`);
+      node.setAttribute('title', `${u.name} · ${u.shortRole} | Lv.${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')} | HP ${u.hp}/${u.max}`);
       node.setAttribute('aria-pressed', S.selected === u.id ? 'true' : 'false');
       node.tabIndex = u.hp > 0 ? 0 : -1; node.hidden = u.hp <= 0;
     }
@@ -210,7 +225,7 @@
       return `<button class="party-card${S.focused === id ? ' active' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' fallen' : ''}" data-ally="${id}" title="${u.name} 선택 (${index + 1})" aria-label="${u.name} 선택, ${u.shortRole}, HP ${u.hp}/${u.max}"><span class="party-card-number">0${index + 1}</span><span class="party-avatar"><img src="${portrait(u)}" ${fallbackArt(u)} alt=""></span><span class="party-card-copy"><span class="party-card-name">${u.name}${u.lord ? icon('crown') : ''}<em class="party-card-lv">Lv.${u.level}</em></span><span class="party-card-role">${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.shortRole}</span><span class="party-mini-hp"><span class="mini-bar"><i style="width:${u.hp / u.max * 100}%"></i></span>${u.hp}<span style="opacity:.45">/${u.max}</span></span></span></button>`;
     }).join('');
     const ready = allyFighters().filter(u => !u.done).length;
-    $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS.length}</i>`;
+    $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS.length}</i>${npcAllies().length ? `<em class="party-support">+지원 ${npcAllies().length}</em>` : ''}`;
     $('readyCount').textContent = `${ready}명 행동 가능`;
     $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '황건적이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 형제가 ${ready}명 있습니다.` : '세 형제가 모두 행동을 마쳤습니다.'}`;
   }
@@ -253,7 +268,7 @@
     const healMode = isActing && S.mode === 'heal';
     panel.className = `unit-panel panel${forecasting ? ' has-forecast' : ''}`;
     const place = terrainAt(u.x, u.y);
-    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.npc ? 'YOUZHOU · TAGUN' : 'SWORN BROTHERS') : 'YELLOW TURBAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${u.team === 'e' ? String(u.boss ? BOSS_LEVEL : 1).padStart(2, '0') : String(u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' && !u.npc ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
+    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.npc ? 'ALLIED SUPPORT' : 'SWORN BROTHERS') : 'YELLOW TURBAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' && !u.npc ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
     // 행동 메뉴(공격/스킬/아이템/대기)는 지도 위 캐릭터 옆 창(#actionMenu)에서 처리합니다.
     if ($('cancelAction')) $('cancelAction').onclick = cancelAction;
     if ($('confirmAttack')) $('confirmAttack').onclick = confirmAttack;
@@ -391,7 +406,7 @@
   }
   function selectUnit(id, announce = false) {
     const u = getUnit(id); if (!u || S.busy) return;
-    if (u.npc) { S.focused = id; notify(`${u.name}은(는) 유주 태수로서 이 전투를 지켜보고 있습니다.`); renderInspector(); return; }
+    if (u.npc) { S.focused = id; notify(`${u.name}은(는) 아군 지원으로 참전해 매 턴 스스로 움직입니다.`); renderInspector(); return; }
     if (S.phase !== 'p') { notify('적군 페이즈가 끝날 때까지 기다려 주세요.'); return; }
     if (S.origin && S.selected !== id) undoMovement();
     S.focused = id; S.target = null; S.path = []; S.threatFocus = null;
@@ -456,7 +471,7 @@
   function autoEndTurn() {
     const ready = () => !S.over && S.phase === 'p' && !S.busy && allyFighters().length > 0 && allyFighters().every(a => a.done);
     if (!ready()) return;
-    notify('세 형제가 모두 행동을 마쳐 자동으로 턴을 종료합니다.');
+    notify('세 형제가 모두 행동을 마쳤습니다. 지원 부대가 움직인 뒤 황건적 차례로 넘어갑니다.');
     setTimeout(() => { if (ready()) endTurn(); }, 900);
   }
   function floatEffect(u, text, type = '') {
@@ -516,6 +531,57 @@
     banner.querySelector('strong').textContent = enemy ? '황건적의 차례' : `아군의 차례 · 턴 ${S.turn}`;
     banner.classList.add('visible'); sound('phase'); await delay(950); banner.classList.remove('visible'); await delay(220);
   }
+  // 아군 지원 NPC는 조작할 수 없지만, 아군 페이즈가 시작될 때 스스로 한 번씩 움직입니다.
+  async function npcAction(u) {
+    if (u.hp <= 0) return;
+    // 노식 같은 힐러형 지원은 공격하지 않습니다. 부상자를 회복하고, 없으면 뒤에서 대기합니다.
+    if (u.heal) {
+      const hurt = healTargets(u).sort((a, b) => (a.hp / a.max) - (b.hp / b.max))[0];
+      if (hurt) {
+        S.focused = u.id; renderInspector();
+        log(`${u.name}, ${hurt.name}에게 치유의 손길을 뻗습니다.`);
+        await delay(320);
+        const amount = Math.min(u.heal, hurt.max - hurt.hp); hurt.hp += amount;
+        floatEffect(hurt, `+${amount}`, 'heal'); sound('heal');
+        log(`${u.name}, ${hurt.name}의 HP ${amount} 회복.`);
+        renderUnits(); renderRoster(); renderInspector(); await delay(420);
+        return;
+      }
+      const wounded = allies().filter(a => a.hp < a.max).sort((a, b) => dist(u, a) - dist(u, b))[0];
+      if (!wounded) return;
+      const reach = reachable(u), options = stops(u, reach);
+      let target = [u.x, u.y], min = dist(u, wounded);
+      for (const [x, y] of options) { const n = Math.abs(x - wounded.x) + Math.abs(y - wounded.y); if (n < min) { min = n; target = [x, y]; } }
+      if (target[0] === u.x && target[1] === u.y) return;
+      S.focused = u.id; renderInspector(); await walk(u, pathTo(reach, target[0], target[1]));
+      return;
+    }
+    const reach = reachable(u), options = stops(u, reach); let best = null;
+    for (const [x, y] of options) {
+      for (const t of enemies()) {
+        if (!inRange(u, Math.abs(x - t.x) + Math.abs(y - t.y))) continue;
+        const stats = stat(u, t), score = Math.min(stats.damage, t.hp) * stats.hit / 100 + (stats.damage >= t.hp ? 40 : 0) - reach.costs.get(keyOf(x, y)) * .1;
+        if (!best || score > best.score) best = { x, y, target: t, score };
+      }
+    }
+    if (best) {
+      S.focused = u.id; renderInspector(); await walk(u, pathTo(reach, best.x, best.y)); await delay(180); await battle(u, best.target);
+    } else {
+      const near = enemies().sort((a, b) => dist(u, a) - dist(u, b))[0];
+      if (!near || dist(u, near) > 8) return;
+      let target = [u.x, u.y], min = dist(u, near);
+      for (const [x, y] of options) { const n = Math.abs(x - near.x) + Math.abs(y - near.y); if (n < min) { min = n; target = [x, y]; } }
+      if (target[0] === u.x && target[1] === u.y) return;
+      S.focused = u.id; renderInspector(); await walk(u, pathTo(reach, target[0], target[1]));
+    }
+  }
+  async function runNpcPhase() {
+    for (const u of npcAllies()) {
+      if (S.over) return;
+      await npcAction(u);
+      renderUnits(); renderRoster(); renderTurn(); drawOverlay(); await delay(150);
+    }
+  }
   async function enemyAction(e) {
     if (e.hp <= 0 || !allies().length) return;
     const near = allies().sort((a, b) => dist(e, a) - dist(e, b))[0];
@@ -531,9 +597,13 @@
     if (best) {
       S.focused = e.id; renderInspector(); await walk(e, pathTo(reach, best.x, best.y)); await delay(200); await battle(e, best.target);
     } else if (e.mv && dist(e, near) <= 8) {
+      if (e.boss) return;                 // 수비장은 성문을 지킨다
       let target = [e.x, e.y], min = dist(e, near);
       for (const [x, y] of options) {
         const n = Math.abs(x - near.x) + Math.abs(y - near.y); if (n < min) { min = n; target = [x, y]; }
+      }
+      if (target[0] === e.x && target[1] === e.y) {
+        S.focused = e.id; renderInspector(); log(`${e.name}, 성문 앞에서 방어 태세를 취합니다.`); await delay(240); return;
       }
       S.focused = e.id; renderInspector(); await walk(e, pathTo(reach, target[0], target[1]));
     }
@@ -547,17 +617,20 @@
     await showPhase(true);
     for (const e of enemies()) { await enemyAction(e); if (checkEnd()) { S.busy = false; renderTurn(); return; } await delay(180); }
     S.turn++; S.phase = 'p'; S.units.forEach(u => u.done = false); S.focused = getUnit('liubei').hp > 0 ? 'liubei' : allyFighters()[0]?.id;
-    log(`턴 ${S.turn}, 의병의 페이즈가 시작됩니다.`); renderAll(); await showPhase(); S.busy = false; renderAll(); saveGame();
+    log(`턴 ${S.turn}, 의병의 페이즈가 시작됩니다.`); renderAll(); await showPhase();
+    if (npcAllies().length) notify('노식과 공손찬이 지원 사격과 치유로 대열을 정비합니다.');
+    await runNpcPhase();
+    S.busy = false; renderAll(); saveGame();
   }
   function checkEnd() {
     if (S.over) return true;
-    const won = getUnit('zheng').hp <= 0, lost = getUnit('liubei').hp <= 0;
+    const won = BOSS_IDS.every(id => getUnit(id).hp <= 0), lost = DEFEAT_IDS.some(id => getUnit(id).hp <= 0);
     if (!won && !lost) return false;
     S.over = true; S.selected = null; S.mode = 'idle'; S.busy = false; S.origin = null;
-    if (won) log('정원지를 베고 황건적의 본진을 무너뜨렸습니다.');
+    if (won) log('장보와 장량을 모두 베고 광종성을 함락했습니다.');
     else log('유비가 쓰러졌습니다. 의병을 다시 일으키세요.');
     safeWrite(SAVE_KEY, null); renderAll();
-    showModal(won ? '도원의 맹세를 지키다' : '아직 뜻을 이루지 못한 형제들', won ? 'CHAPTER 01 · VICTORY' : 'CHAPTER 01 · DEFEAT', `<div class="result-intro"><div class="victory-emblem">${icon(won ? 'crown' : 'shield')}</div><h3>${won ? '황건적의 본진이 무너졌습니다.' : '유비가 쓰러졌습니다.'}</h3><p>${won ? `${S.turn}턴 만에 정원지를 베고 탁군 평야를 되찾았습니다.<br>복숭아 동산에서 나눈 맹세의 첫걸음입니다.` : '수풀의 엄폐와 관우·장비의 맹공, 유언의 지원을 활용해<br>황건적의 무리를 하나씩 끌어내 다시 도전해 보세요.'}</p></div><div class="modal-actions"><button class="gold-button" data-modal-action="restart">${icon('reset')}다시 출격</button></div>`);
+    showModal(won ? '광종성에 의병의 깃발이 서다' : '아직 성문은 열리지 않았다', won ? 'CHAPTER 02 · VICTORY' : 'CHAPTER 02 · DEFEAT', `<div class="result-intro"><div class="victory-emblem">${icon(won ? 'crown' : 'shield')}</div><h3>${won ? '쌍두목 장보·장량이 쓰러졌습니다.' : '유비가 쓰러졌습니다.'}</h3><p>${won ? `${S.turn}턴 만에 광종성을 함락했습니다.<br>황건적 본대의 거점을 무너뜨린 첫 대승입니다.` : '해자를 건너는 길은 성문 하나뿐입니다. 관우·공손찬의 기병은 다리에서,<br>노식의 치유는 후방에서 아껴 쓰며 다시 도전해 보세요.'}</p></div><div class="modal-actions"><button class="gold-button" data-modal-action="restart">${icon('reset')}다시 출격</button></div>`);
     return true;
   }
   function toggleGrid() { S.grid = !S.grid; $('gridToggle').setAttribute('aria-pressed', S.grid); drawOverlay(); sound(); }
@@ -578,38 +651,38 @@
   function closeModal() { $('appModal').close(); }
   function codexCard(u, locked = false, formation = false) {
     const model = getUnit(u.id) || u;
-    return `<button class="codex-card" data-${formation ? 'formation' : 'codex'}="${u.id}" aria-label="${u.name} ${formation ? '선택' : '카드 보기'}"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}"><h3>${u.name}</h3><p>${u.shortRole}</p><span class="codex-state">${formation ? model.hp <= 0 ? '전투불능' : `HP ${model.hp} / ${model.max} · ${model.done ? '행동 완료' : '출전 중'}` : 'ARDEL · Lv. ' + String(model.level || 1).padStart(2, '0')}</span></button>`;
+    return `<button class="codex-card" data-${formation ? 'formation' : 'codex'}="${u.id}" aria-label="${u.name} ${formation ? '선택' : '카드 보기'}"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}"><h3>${u.name}</h3><p>${u.shortRole}</p><span class="codex-state">${formation ? model.hp <= 0 ? '전투불능' : `${model.npc ? '지원' : '출전'} · HP ${model.hp} / ${model.max}${model.npc ? '' : ` · ${model.done ? '행동 완료' : '대기'}`}` : 'ALLIED FORCE · Lv. ' + String(model.level || 1).padStart(2, '0')}</span></button>`;
   }
   function openPanel(name) {
     if (name === 'battle') { closeModal(); $('mapStage').focus({ preventScroll: true }); return; }
     if (name === 'guide') {
-      showModal('전술의 첫걸음', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">한 장의 카드가 한 명의 장수가 됩니다. 도원에서 맹세한 세 형제를 이끌고, 지형을 읽어 황건적의 본진을 무너뜨리세요.</p><div class="guide-grid">${[['grass','평지 · 자유로운 이동','이동력 1 소모. 넓은 들판에서 세 형제를 전개하고, 적의 옆을 파고드세요.'],['tree','갈대 수풀 · 유리한 엄폐','이동력 2 소모, 회피 +20%. 갈대밭에 몸을 숨기고 황건적을 기다리세요.'],['flag','황건적 본진 · 적의 근거지','본진 발판은 방어 +1, 회피 +10%. 두목 정원지가 이 안에 버티고 있습니다.'],['castle','수림 · 지나갈 수 없는 벽','빽빽한 수림은 어떤 장수도 통과할 수 없습니다. 길을 돌아 진격하세요.'],['plus','경험치 · 공적의 기록','공격 1회당 10 EXP, 적 처치 시 +18, 정원지 격파 시 +50. 100 EXP마다 레벨업하며 성장률 확률로 능력치가 1~2 오릅니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 또는 치유 → 행동 완료</strong><br>장수를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆에 뜨는 메뉴에서 공격·아이템·대기 중 행동을 고르세요. 사거리 안에 적이 없으면 공격이 회색으로 비활성화됩니다. 지도는 마우스로 드래그해 움직일 수 있습니다. 행동 전에는 우클릭이나 취소 버튼으로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 치명타 피해는 3배입니다.<br>궁병 사거리는 2칸입니다. 레벨 상한은 40, 전 30장 구성 기준으로 경험치를 조정했습니다. 유언은 아군 NPC라 직접 명령할 수 없습니다.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>장수 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      showModal('성문을 여는 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">광종성은 해자와 성벽으로 둘러싸인 황건적 본거지입니다. 세 형제를 이끌고 성문을 열어 쌍두목 장보·장량을 꺾으세요.</p><div class="guide-grid">${[['grass','평야 · 진군로','이동력 1 소모. 서쪽 들판에서 대형을 갖추고 성문을 향해 진격하세요.'],['tree','갈대밭 · 엄폐','이동력 2 소모, 회피 +15%. 궁병의 사격을 피해 갈대에 몸을 숨기세요.'],['link','해자 · 기병 통행 불가','이동력 3 소모, 방어 -1. 기병(관우·공손찬)은 해자를 건널 수 없습니다.'],['castle','성벽과 성문','성벽은 통과 불가. 서쪽 성문으로만 성 안에 들어갈 수 있습니다.'],['flag','성 안 광장 · 쌍두목','방어 +1, 회피 +10%. 장보와 장량이 모두 쓰러져야 승리합니다.'],['plus','경험치 · 공적의 기록','공격 1회당 10 EXP, 적 처치 시 +18, 두목 격파 시 +50. 100 EXP마다 레벨업합니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 → 행동 완료</strong><br>장수를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆 메뉴에서 공격·아이템·대기를 고르세요. 지도는 드래그로 움직이고, 우클릭이나 Esc로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 치명타 피해는 3배입니다.<br>노식(힐러)과 공손찬(기병)은 아군 지원 NPC로, 매 턴 스스로 움직입니다. 직접 명령할 수는 없지만 노식은 2칸 안의 부상자를 회복하고 공손찬은 적진으로 돌격합니다.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>장수 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'formation') {
-      showModal('도원에서 맹세한 형제들', 'OATH AT THE PEACH GARDEN · 3 COMMANDERS', `<p class="modal-intro">유비·관우·장비 세 형제가 출격합니다. 유주 태수 유언은 아군 NPC로 전장에 서지만 직접 명령할 수는 없습니다. 카드를 선택해 해당 장수에게 바로 명령할 수 있습니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
+      showModal('광종성 공략 · 출격 편성', 'GUANGZONG · 3 COMMANDERS + 2 SUPPORT', `<p class="modal-intro">유비(검병)·관우(기병)·장비(창병) 세 형제가 출격하고, 노식(힐러)과 공손찬(기병)이 아군 지원으로 합류합니다. 지원 부대는 자동으로 행동하며 직접 명령할 수 없습니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
     } else if (name === 'codex') {
-      showModal('도원의 맹세 · 장수 도감', `HERO ARCHIVE · 04 / 04`, `<p class="modal-intro">세 형제와 유주 태수 유언의 카드를 눌러 자세히 살펴보세요.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
+      showModal('광종성 · 장수 도감', `HERO ARCHIVE · 05 / 05`, `<p class="modal-intro">세 형제와 아군 지원 노식·공손찬의 카드를 눌러 자세히 살펴보세요.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
     } else if (name === 'story') {
-      showModal('제1장 · 황건적 토벌', 'THE CHRONICLES · CHAPTER 01', `<div class="story-quote">세 사람의 뜻이 하나 되니,<br>천하가 그 이름을 기억하리라.</div><div class="story-section"><h3>도원결의, 탁군 평야</h3><p>한 말의 황건적이 천하를 휘저을 무렵, 유비·관우·장비 세 사람은 복숭아 동산에서 형제의 맹세를 나눴습니다. 그 뜻을 안 유주 태수 유언은 세 형제를 의병의 선두에 세웁니다.</p><p>탁군 들판에 진을 친 황건적 두목 정원지는 기세를 믿고 물러설 줄 모릅니다. 갈대밭 사이 좁은 길을 따라, 세 형제의 첫 번째 전투가 시작됩니다.</p></div><div class="credits-note"><strong>제1장 임무</strong> · 황건적 두목 정원지 격파<br>아군 3명 출격 · 유주 태수 유언 지원</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      showModal('제2장 · 광종성 공략', 'THE CHRONICLES · CHAPTER 02', `<div class="story-quote">성문 하나를 열면,<br>황건의 본대가 무너진다.</div><div class="story-section"><h3>광종성, 황건적 본대</h3><p>탁군에서 정원지를 꺾은 의병은 노식의 지휘 아래 광종성으로 향합니다. 성벽 안에는 황건적 본대가 웅크리고 있고, 성문 앞에는 깊은 해자가 놓여 있습니다.</p><p>대현량사 장각과 두 동생 장량·장보가 성을 지키고, 파재와 황건적 정예부대가 성문을 메웁니다. 노식의 치유와 공손찬의 백마 기병이 뒤를 받치니, 이제 성문을 열 시간입니다.</p></div><div class="credits-note"><strong>제2장 임무</strong> · 쌍두목 장보·장량 격파<br>아군 3명 출격 · 노식·공손찬 지원 · 해자는 기병 통행 불가</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'settings') {
       showModal('전장 설정', 'GAME SETTINGS', `<div class="setting-row"><div><h3>전투 효과음</h3><p>선택, 타격, 회복 시 작은 효과음을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="sound" aria-label="전투 효과음" aria-checked="${settings.sound}"></button></div><div class="setting-row"><div><h3>전술 힌트</h3><p>이동·공격 시 상황별 안내 문구를 표시합니다.</p></div><button class="toggle-switch" role="switch" data-setting="tips" aria-label="전술 힌트" aria-checked="${settings.tips}"></button></div><div class="setting-row"><div><h3>전투 애니메이션</h3><p>페이즈 전환과 이동, 전투 연출을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="motion" aria-label="전투 애니메이션" aria-checked="${settings.motion}"></button></div><div class="credits-note">진행 상황은 현재 브라우저에 자동 저장됩니다.</div><div class="modal-actions"><button class="outline-button" data-modal-action="restart-confirm">${icon('reset')} 임무 재시작</button><button class="gold-button" data-modal-action="close">설정 완료</button></div>`);
     } else if (name === 'credits') {
-      showModal('작은 타일, 커다란 이야기', 'ART & ASSET CREDITS', `<p class="modal-intro">요청하신 <a href="https://github.com/mizael107/2d-assets" target="_blank" rel="noopener noreferrer">mizael107/2d-assets</a> 저장소에서 실제 타일과 소품을 가져와 이번 탁군 평야 전장에 적용했습니다.</p><div class="credits-pack"><span>TERRAIN · TREES · SHRUBS</span><h3>Tiny Town — Kenney</h3><p>평야, 수림과 갈대 수풀, 바위, 꽃과 버섯 장식에 사용했습니다.<br>원본 16×16 타일을 조합하고 지도의 색상 팔레트를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://kenney.nl/assets/tiny-town" target="_blank" rel="noopener noreferrer">원작자 페이지</a><a href="assets/tiles/LICENSE-Tiny-Town.txt" target="_blank" rel="noopener noreferrer">CC0 라이선스</a></div></div><div class="credits-pack"><span>YELLOW TURBAN CAMP · TENT · WAGON · BARREL</span><h3>Tent / Caravan / Wooden barrel — OpenGameArt (CC0)</h3><p>황건적 본진의 천막, 마차, 통에 사용했습니다. 벡터 원본을 지도 팔레트에 맞춰 다시 칠하고 크기를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent" target="_blank" rel="noopener noreferrer">Tent</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent-green" target="_blank" rel="noopener noreferrer">Tent (Green)</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-caravan" target="_blank" rel="noopener noreferrer">Caravan</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-wooden-barrel" target="_blank" rel="noopener noreferrer">Wooden barrel</a></div></div><div class="credits-note">세 팩 모두 원작자 페이지에서 CC0 표기를 확인했습니다.<br>지도 배치, 흙길, 화톳불, UI는 이 프로토타입을 위해 별도로 제작했습니다. 유비·관우·장비·유언·정원지·등무·황건적 병사 카드는 이 게임을 위해 새로 그린 SVG 일러스트입니다. 유료 에셋이나 원작 게임의 이미지는 사용하지 않았습니다.</div>`);
+      showModal('작은 타일, 커다란 이야기', 'ART & ASSET CREDITS', `<p class="modal-intro">요청하신 <a href="https://github.com/mizael107/2d-assets" target="_blank" rel="noopener noreferrer">mizael107/2d-assets</a> 저장소에서 실제 타일과 소품을 가져와 이번 광종성 전장에 적용했습니다.</p><div class="credits-pack"><span>TERRAIN · TREES · SHRUBS</span><h3>Tiny Town — Kenney</h3><p>평야, 수림과 갈대밭, 성벽 돌, 해자 물결에 사용했습니다.<br>원본 16×16 타일을 조합하고 지도의 색상 팔레트를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://kenney.nl/assets/tiny-town" target="_blank" rel="noopener noreferrer">원작자 페이지</a><a href="assets/tiles/LICENSE-Tiny-Town.txt" target="_blank" rel="noopener noreferrer">CC0 라이선스</a></div></div><div class="credits-pack"><span>YELLOW TURBAN CAMP · TENT · WAGON · BARREL</span><h3>Tent / Caravan / Wooden barrel — OpenGameArt (CC0)</h3><p>광종성 성 안 진영의 천막, 마차, 통에 사용했습니다. 벡터 원본을 지도 팔레트에 맞춰 다시 칠하고 크기를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent" target="_blank" rel="noopener noreferrer">Tent</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent-green" target="_blank" rel="noopener noreferrer">Tent (Green)</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-caravan" target="_blank" rel="noopener noreferrer">Caravan</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-wooden-barrel" target="_blank" rel="noopener noreferrer">Wooden barrel</a></div></div><div class="credits-note">세 팩 모두 원작자 페이지에서 CC0 표기를 확인했습니다.<br>지도 배치, 성벽과 성문, 해자, 흙길, UI는 이 프로토타입을 위해 별도로 제작했습니다. 유비·관우·장비·노식·공손찬·장각·장보·장량·황건적 정예 카드는 이 게임을 위해 새로 그린 SVG 일러스트입니다. 유료 에셋이나 원작 게임의 이미지는 사용하지 않았습니다.</div>`);
     } else if (name === 'log') {
-      showModal('탁군의 전투 기록', `BATTLE JOURNAL · TURN ${String(S.turn).padStart(2,'0')}`, `<p class="modal-intro">가장 최근의 기록부터 표시합니다.</p>${S.logs.slice().reverse().map(l=>`<div class="log-entry"><span>TURN ${String(l.turn).padStart(2,'0')}</span><span>${l.msg}</span></div>`).join('')}`);
+      showModal('광종성의 전투 기록', `BATTLE JOURNAL · TURN ${String(S.turn).padStart(2,'0')}`, `<p class="modal-intro">가장 최근의 기록부터 표시합니다.</p>${S.logs.slice().reverse().map(l=>`<div class="log-entry"><span>TURN ${String(l.turn).padStart(2,'0')}</span><span>${l.msg}</span></div>`).join('')}`);
     }
   }
   function showCard(id) {
     const u = INITIAL_UNITS.find(u=>u.id===id); if (!u) return;
-    showModal(u.name, `HERO CARD · ${u.en}`, `<div style="display:flex;align-items:center;gap:22px"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}" style="width:43%;height:220px;object-fit:contain;background:radial-gradient(ellipse,#98a16619,transparent 70%)"><div><span class="eyebrow">ARDEL COMPANY</span><h3 style="font-size:16px;margin-top:12px">${u.role}</h3><p style="margin-top:10px">${u.bio}</p></div></div><div class="unit-stats" style="padding-top:22px;border-top:1px solid #54624466"><div class="unit-stat"><span>레벨</span><b>${u.level}</b></div><div class="unit-stat"><span>경험치</span><b>${u.exp}<small style="font-size:9px;opacity:.6">/100</small></b></div><div class="unit-stat"><span>생명력</span><b>${u.max}</b></div><div class="unit-stat"><span>${u.magic?'마력':'공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>방어</span><b>${u.def}</b></div><div class="unit-stat"><span>이동</span><b>${u.mv}</b></div></div><div class="credits-note">사거리 ${fmtRange(u)} · 속도 ${u.spd}${u.fly?' · 비행: 수림과 수풀을 자유롭게 통과':''}${u.magic?' · 마법: 방어의 절반을 무시':''}${u.heal?` · 치유: ${healRange(u)}칸 내 아군의 HP 8 회복`:''}<br>성장률 · HP ${growthOf(u).hp}% · 공격 ${growthOf(u).atk}% · 방어 ${growthOf(u).def}% · 속도 ${growthOf(u).spd}%</div><div class="modal-actions"><button class="outline-button" data-modal-action="codex">도감으로</button><button class="gold-button" data-formation="${u.id}">전장에서 선택 ${icon('arrow')}</button></div>`);
+    showModal(u.name, `HERO CARD · ${u.en}`, `<div style="display:flex;align-items:center;gap:22px"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}" style="width:43%;height:220px;object-fit:contain;background:radial-gradient(ellipse,#98a16619,transparent 70%)"><div><span class="eyebrow">ALLIED FORCE</span><h3 style="font-size:16px;margin-top:12px">${u.role}</h3><p style="margin-top:10px">${u.bio}</p></div></div><div class="unit-stats" style="padding-top:22px;border-top:1px solid #54624466"><div class="unit-stat"><span>레벨</span><b>${u.level}</b></div><div class="unit-stat"><span>경험치</span><b>${u.exp}<small style="font-size:9px;opacity:.6">/100</small></b></div><div class="unit-stat"><span>생명력</span><b>${u.max}</b></div><div class="unit-stat"><span>${u.magic?'마력':'공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>방어</span><b>${u.def}</b></div><div class="unit-stat"><span>이동</span><b>${u.mv}</b></div></div><div class="credits-note">사거리 ${fmtRange(u)} · 속도 ${u.spd}${u.fly?' · 비행: 수림과 수풀을 자유롭게 통과':''}${u.magic?' · 마법: 방어의 절반을 무시':''}${u.heal?` · 치유: ${healRange(u)}칸 내 아군의 HP 8 회복`:''}<br>성장률 · HP ${growthOf(u).hp}% · 공격 ${growthOf(u).atk}% · 방어 ${growthOf(u).def}% · 속도 ${growthOf(u).spd}%</div><div class="modal-actions"><button class="outline-button" data-modal-action="codex">도감으로</button><button class="gold-button" data-formation="${u.id}">전장에서 선택 ${icon('arrow')}</button></div>`);
   }
   function restartConfirm() {
     if (S.busy) return notify('현재 행동이 끝난 뒤 재시작할 수 있습니다.');
-    showModal('다시, 도원의 맹세', 'RESTART CHAPTER', '<p>제1장의 전투 진행 상황을 초기화하고 처음부터 시작할까요?</p><div class="modal-actions"><button class="outline-button" data-modal-action="close">계속 플레이</button><button class="gold-button" data-modal-action="restart">처음부터 출격</button></div>');
+    showModal('다시, 광종성 공략', 'RESTART CHAPTER', '<p>제2장 광종성 공략의 진행 상황을 초기화하고 처음부터 시작할까요?</p><div class="modal-actions"><button class="outline-button" data-modal-action="close">계속 플레이</button><button class="gold-button" data-modal-action="restart">처음부터 출격</button></div>');
   }
   function restart() {
     if (S.busy) return;
     S = freshState(); safeWrite(SAVE_KEY, null); $('gridToggle').setAttribute('aria-pressed','false'); $('threatToggle').setAttribute('aria-pressed','false');
-    $('lastLog').textContent = '탁군 평야에 도착했습니다.'; closeModal(); resetMap(); renderAll(); saveGame(); notify('제1장 · 황건적 토벌을 다시 시작합니다.');
+    $('lastLog').textContent = '광종성 아래에 당도했습니다.'; closeModal(); resetMap(); renderAll(); saveGame(); notify('제2장 · 광종성 공략을 다시 시작합니다.');
   }
 
   $('world').addEventListener('click', event => {
@@ -686,7 +759,7 @@
   window.addEventListener('beforeunload',saveGame);
   const art=document.querySelector('.map-art');const artReady=()=>$('mapLoading').classList.add('loaded');if(art.complete)artReady();else art.addEventListener('load',artReady,{once:true});
   renderAll();inspectTerrain(4,7);applyTransform();
-  if(saved && !saved.over)setTimeout(()=>notify('저장된 제1장 전투를 이어서 진행합니다.'),800);
+  if(saved && !saved.over)setTimeout(()=>notify('저장된 제2장 전투를 이어서 진행합니다.'),800);
   // A small, read-only inspection surface for local, automated gameplay checks.
   window.Oathbound = { getState:()=>structuredClone({...S,reach:null}), terrain:MAP.slice(), select:selectUnit, reachOf:id=>[...reachable(getUnit(id)).costs.keys()], grantExp:(id,kind)=>grantExp(getUnit(id),kind) };
 })();

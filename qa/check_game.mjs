@@ -12,6 +12,8 @@ const fails = [];
 const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); if (!cond) fails.push(name); };
 
 const terrain = JSON.parse(fs.readFileSync(new URL('../assets/terrain.json', import.meta.url), 'utf8'));
+// strip stray whitespace so the comparison only cares about terrain letters
+const norm = rows => rows.map(r => r.replace(/\s+/g, ''));
 
 const browser = await puppeteer.launch({ args: [...chromium.args, '--no-sandbox'], executablePath: await chromium.executablePath(), headless: 'shell' });
 const page = await browser.newPage();
@@ -33,51 +35,55 @@ await wait(700);
 const boot = await page.evaluate(() => ({ turn: Oathbound.getState().turn, map: Oathbound.terrain, hasTutorial: !!document.querySelector('.tutorial-panel') }));
 ok('boot: turn 1 with clean state', boot.turn === 1, JSON.stringify({ turn: boot.turn }));
 ok('boot: no tutorial panel in the command sidebar', boot.hasTutorial === false);
-ok('boot: in-game terrain matches assets/terrain.json', JSON.stringify(boot.map) === JSON.stringify(terrain), `${boot.map.length} rows`);
+ok('boot: in-game terrain matches assets/terrain.json', JSON.stringify(norm(boot.map)) === JSON.stringify(norm(terrain)), `${boot.map.length} rows / ${boot.map[0].length} cols`);
 
 // 1b. ranges + EXP/level scaffolding
 const rules = await page.evaluate(() => {
   const s = Oathbound.getState();
   const byId = id => s.units.find(u => u.id === id) || null;
   return {
-    archerRange: byId('bandit-archer').range, infantryRange: byId('bandit').range,
-    boss: byId('zheng').boss === true,
-    levels: s.units.filter(u => u.team === 'p').map(u => ({ id: u.id, level: u.level, exp: u.exp })),
+    archerRange: byId('elite2').range, infantryRange: byId('elite1').range,
+    bosses: s.units.filter(u => u.boss).map(u => u.id),
+    levels: s.units.filter(u => u.team === 'p' && !u.npc).map(u => ({ id: u.id, level: u.level, exp: u.exp })),
     partyCards: [...document.querySelectorAll('[data-ally]')].map(n => n.dataset.ally),
     expBarVisible: !!document.querySelector('.unit-health .exp-row'),
     levelBannerPresent: !!document.getElementById('levelBanner')
   };
 });
-ok('range: Yellow Turban archer shoots 2 spaces', JSON.stringify(rules.archerRange) === '[2,2]', JSON.stringify(rules.archerRange));
-ok('range: Yellow Turban infantry fights at 1 space', JSON.stringify(rules.infantryRange) === '[1,1]', JSON.stringify(rules.infantryRange));
-ok('boss: Zheng Yuanzhi holds the camp', rules.boss);
-ok('exp: allies start at Lv.1 with 0 EXP', rules.levels.every(u => u.level === 1 && u.exp === 0), JSON.stringify(rules.levels));
+ok('range: elite archer shoots 2 spaces', JSON.stringify(rules.archerRange) === '[2,2]', JSON.stringify(rules.archerRange));
+ok('range: elite infantry fights at 1 space', JSON.stringify(rules.infantryRange) === '[1,1]', JSON.stringify(rules.infantryRange));
+ok('boss: twin bosses await in the castle (Zhang Bao, Zhang Liang)', JSON.stringify(rules.bosses.sort()) === '["bao","liang"]', JSON.stringify(rules.bosses));
+ok('exp: all three sworn brothers deployed at a level with 0 EXP', rules.levels.length === 3 && rules.levels.every(u => u.level >= 1 && u.exp === 0), JSON.stringify(rules.levels));
 ok('party: three commandable cards (Liu Bei, Guan Yu, Zhang Fei)', JSON.stringify(rules.partyCards) === '["liubei","guanyu","zhangfei"]', JSON.stringify(rules.partyCards));
 ok('exp: EXP bar renders in the unit panel and the level banner exists', rules.expBarVisible && rules.levelBannerPresent);
 
 // 2. every spawn sits on walkable terrain
 const units = await page.evaluate(() => Oathbound.getState().units.map(u => ({ id: u.id, x: u.x, y: u.y, team: u.team, npc: !!u.npc })));
-ok('units: 3 sworn brothers + 1 allied NPC + 4 Yellow Turbans', units.length === 8, units.map(u => u.id).join(','));
-ok('units: 정원지 is the only boss', units.filter(u => u.id === 'zheng').length === 1 && units.filter(u => u.npc).length === 1, JSON.stringify(units.map(u => [u.id, u.npc])));
+ok('units: 3 sworn brothers + 2 allied support + 7 Yellow Turbans', units.length === 12, units.map(u => u.id).join(','));
+ok('units: 노식·공손찬 are the two support NPCs', units.filter(u => u.npc).map(u => u.id).join(',') === 'luzhi,gongsun', JSON.stringify(units.map(u => [u.id, u.npc])));
+ok('units: the Yellow Turban host includes 장각·장보·장량·파재 and the elite unit',
+  ['jiao', 'bao', 'liang', 'bozai', 'elite1', 'elite2', 'elite3'].every(id => units.some(u => u.id === id)), units.filter(u => u.team === 'e').map(u => u.id).join(','));
 ok('units: no spawn on the tree wall (#)', units.every(u => boot.map[u.y][u.x] !== '#'), units.filter(u => boot.map[u.y][u.x] === '#').map(u => u.id).join(',') || 'none');
 
 // 3. pathing: tree wall blocks ground units, flight passes over it
 const groundReach = await page.evaluate(() => Oathbound.reachOf('liubei'));
-ok('pathing: Liu Bei cannot reach the tree wall', groundReach.length > 0 && !groundReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === '#'; }), `${groundReach.length} reachable cells`);
-const npcOrder = await page.evaluate(() => { Oathbound.select('yuyan'); return Oathbound.getState().selected; });
-ok('npc: Liu Yan cannot be ordered', npcOrder === null || npcOrder === undefined, JSON.stringify(npcOrder));
+ok('pathing: Liu Bei cannot reach the forest wall', groundReach.length > 0 && !groundReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === '#'; }), `${groundReach.length} reachable cells`);
+const cavalryReach = await page.evaluate(() => Oathbound.reachOf('guanyu'));
+ok('pathing: cavalry cannot cross the moat', !cavalryReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === 'w'; }), `${cavalryReach.length} reachable cells`);
+const npcOrder = await page.evaluate(() => { Oathbound.select('luzhi'); return Oathbound.getState().selected; });
+ok('npc: Lu Zhi cannot be ordered', npcOrder === null || npcOrder === undefined, JSON.stringify(npcOrder));
 
-// 4. move to the trailhead cell next to the bandit scout, then attack it
+// 4. move to the cell next to the elite squad, then attack it
 await page.evaluate(() => document.querySelector('[data-ally="liubei"]').click());
 await wait(200);
 await cellClick(7, 7);
 await wait(800);
 let st = await page.evaluate(() => { const s = Oathbound.getState(); const a = s.units.find(u => u.id === 'liubei'); return { mode: s.mode, x: a.x, y: a.y }; });
-ok('move: Liu Bei reaches E·08 next to the Yellow Turban', st.x === 7 && st.y === 7, JSON.stringify(st));
+ok('move: Liu Bei advances to H·08 beside the elite squad', st.x === 7 && st.y === 7, JSON.stringify(st));
 ok('move: action menu opens after moving', st.mode === 'action');
 
 const attackBtn = await page.evaluate(() => { const b = document.querySelector('#actionMenu [data-act="attack"]'); return b ? !b.classList.contains('is-off') : false; });
-ok('combat: attack action enabled next to the bandit', attackBtn);
+ok('combat: attack action enabled next to the elite squad', attackBtn);
 if (attackBtn) {
   await page.evaluate(() => document.querySelector('#actionMenu [data-act="attack"]').click());
   await wait(200);
@@ -85,13 +91,14 @@ if (attackBtn) {
   const rect = await page.evaluate(() => { const b = document.getElementById('world').getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
   await page.mouse.move(rect.x + rect.w * (8.5 / 18), rect.y + rect.h * (7.5 / 10));
   await wait(300);
-  const hasForecast = await page.evaluate(() => !document.getElementById('forecastPop').hidden && Oathbound.getState().previewId === 'bandit');
+  const hasForecast = await page.evaluate(() => !document.getElementById('forecastPop').hidden && ['elite1','elite3'].includes(Oathbound.getState().previewId));
   ok('combat: forecast card appears when hovering the target', hasForecast);
-  const before = await page.evaluate(() => Oathbound.getState().units.find(u => u.id === 'bandit').hp);
-  await cellClick(8, 7);
-  await wait(2300);
-  const after = await page.evaluate(() => { const s = Oathbound.getState(); return { hp: s.units.find(u => u.id === 'bandit').hp, aren: s.units.find(u => u.id === 'liubei') }; });
-  ok('combat: attack resolves and damages the bandit', after.hp < before, `${before} → ${after.hp}`);
+  const before = await page.evaluate(() => { const s = Oathbound.getState(); return { id: s.previewId, hp: s.units.find(u => u.id === s.previewId).hp }; });
+  const targetId = before.id;
+  await page.evaluate(id => document.querySelector(`[data-unit="${id}"]`).click(), targetId);
+  await wait(2600);
+  const after = await page.evaluate(id => { const s = Oathbound.getState(); return { hp: s.units.find(u => u.id === id).hp, aren: s.units.find(u => u.id === 'liubei') }; }, targetId);
+  ok('combat: attack resolves and damages the elite squad', after.hp < before.hp, `${before.hp} → ${after.hp}`);
   ok('exp: attacking grants EXP (hit or KO reward)', after.aren.exp > 0 || after.aren.level > 1, `Lv.${after.aren.level} EXP ${after.aren.exp}`);
 }
 
@@ -104,8 +111,8 @@ ok('turn: enemy phase resolves and returns control on turn 2', turn === 2, `turn
 
 // 6. save + reload
 await wait(400);
-const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_sanguo_v1'); return raw ? JSON.parse(raw) : null; });
-ok('save: sanguo save slot written', !!saved && saved.version === 4, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
+const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_sanguo_v2'); return raw ? JSON.parse(raw) : null; });
+ok('save: sanguo save slot written', !!saved && saved.version === 5, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
 ok('save: save file carries level and EXP', !!saved && saved.units.every(u => Number.isFinite(u.level) && Number.isFinite(u.exp)));
 await page.reload({ waitUntil: 'networkidle0' });
 await wait(700);

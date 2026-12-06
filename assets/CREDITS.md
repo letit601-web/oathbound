@@ -1,6 +1,6 @@
 # OATHBOUND — Chapter 01 asset credits
 
-This prototype uses real assets downloaded from the user's selected GitHub collection. Character cards (Liu Bei, Guan Yu, Zhang Fei, Liu Yan, Zheng Yuanzhi, Deng Mao, Yellow Turban soldier/archer) were drawn as original SVG busts for this game by `create_assets.py` and are not taken from any external game.
+This prototype uses real assets downloaded from the user's selected GitHub collection. Character cards (Liu Bei, Guan Yu, Zhang Fei, Lu Zhi, Gongsun Zan, Zhang Jiao, Zhang Bao, Zhang Liang, Yellow Turban elite) were drawn as original SVG busts for this game by `create_assets.py` and are not taken from any external game.
 https://github.com/mizael107/2d-assets
 
 ## Tiny Town — Kenney
@@ -12,7 +12,7 @@ https://github.com/mizael107/2d-assets
 - Included license: `tiles/LICENSE-Tiny-Town.txt`
 - License: CC0 1.0. CC0 marking was also checked on Kenney's original page on 2026-12-05.
 - Used for grass, bushes, trees, flowers, mushrooms, scrub, and woodland dressing.
-- Modifications: muted color palette (`tiles/tiny-town-muted.png`), cropping and tile arrangement into `plains-map.png` (chapter 01 Tagun plain and woodland border).
+- Modifications: muted color palette (`tiles/tiny-town-muted.png`), cropping and tile arrangement into `plains-map.png` (chapter 02 Guangzong: moat, castle walls, gate and the Yellow Turban yard).
 
 ## 16x16 tileset: water, grass and sand — Demetrius
 - Collection folder: https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-16x16-tileset-water-grass-and-sand
