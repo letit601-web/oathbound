@@ -3,48 +3,40 @@
   const $ = id => document.getElementById(id);
   const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const MW = 18, MH = 10, CW = 32, W = MW * CW, H = MH * CW;
-  const MAP = ['wwwwwww.ff...#####','wwwwwwwfff...#C#C#','wwwwww..f....#CCC#','wwwwww.......##K##','wwwwww..ff........','wwwww...ff........','wwwww...f.........','wwwww......ff...ff','wwwwww.....ff...fw','wwwwwwwww.f....www'];
+  // 제1장 전장: 바다도 성벽도 없는 열린 평원. 사방을 수림이 감싸고, 북동쪽에 도적 야영지가 있다.
+  const MAP = ['##################','###......#..#..###','##..f.f...ccc...##','#......f..ccc..f.#','#..f.....f.c.f...#','#....f..f...f....#','#...f.....f...ff.#','##....f.........##','###..f.f.....f.###','##################'];
   const TERRAIN = {
-    '.': { name: '평지', icon: 'grass', move: 1, def: 0, evade: 0, desc: '시야가 트인 해안의 평야. 모든 동료가 자유롭게 이동합니다.' },
-    f: { name: '수풀', icon: 'tree', move: 2, def: 0, evade: 20, desc: '이동력 2를 소모하지만 회피 +20%를 얻습니다.' },
-    w: { name: '바다', icon: 'waves', move: '불가', def: 0, evade: 0, desc: '지상 유닛은 이동할 수 없습니다. 비행 특성을 가진 핀은 통과합니다.' },
-    '#': { name: '왕국 성벽', icon: 'castle', move: '불가', def: 0, evade: 0, desc: '견고한 아르델의 성벽. 남쪽 성문을 통해 진입하세요.' },
-    C: { name: '왕국', icon: 'castle', move: 1, def: 2, evade: 15, desc: '왕국의 안뜰. 방어 +2, 회피 +15%를 얻습니다.' },
-    K: { name: '왕국 성문', icon: 'castle', move: 1, def: 3, evade: 0, desc: '아르델의 관문. 방어 +3을 얻습니다.' }
+    '.': { name: '평지', icon: 'grass', move: 1, def: 0, evade: 0, desc: '시야가 트인 평원. 모든 동료가 이동력 1로 자유롭게 움직입니다.' },
+    f: { name: '수풀', icon: 'tree', move: 2, def: 0, evade: 20, desc: '이동력 2를 소모하지만 회피 +20%를 얻습니다. 기병은 이동력 3을 씁니다.' },
+    c: { name: '도적 야영지', icon: 'flag', move: 1, def: 1, evade: 10, desc: '검은 송곳니단의 야영지. 방어 +1, 회피 +10%를 얻습니다.' },
+    '#': { name: '수림', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '빽빽한 나무가 길을 막습니다. 지상 유닛은 통과할 수 없고, 비행하는 핀만 넘을 수 있습니다.' }
   };
   const U = (id, name, en, role, roleIcon, hp, atk, def, spd, mv, range, x, y, extra = {}) => ({ id, name, en, role, roleIcon, hp, max: hp, atk, def, spd, mv, range, x, y, team: 'p', done: false, portrait: id, ...extra });
   const ALL_UNITS = [
-    U('aren', '아렌', 'AREN', '선봉장 · 검사', 'sword', 26, 9, 4, 7, 4, [1, 1], 6, 7, { lord: true, shortRole: '선봉장', bio: '먼바다 너머의 세상을 꿈꾸는 신참 지휘관. 아직 서툴지만, 동료를 지키겠다는 서약만큼은 흔들리지 않는다.' }),
-    U('bram', '브람', 'BRAM', '철벽의 방패병', 'shield', 30, 8, 7, 3, 3, [1, 1], 5, 7, { shortRole: '방패병', bio: '오랜 전장을 견뎌온 노련한 방패병. 그의 방패 뒤에서는 누구도 두려움에 떨지 않는다.' }),
-    U('sera', '세라', 'SERA', '질풍의 기병', 'horse', 22, 8, 3, 9, 5, [1, 1], 7, 8, { mounted: true, shortRole: '기병', bio: '바람보다 빠르게 전장을 가로지르는 왕국의 정찰 기사. 빠른 이동과 연속 공격에 능하다.' }),
-    U('iris', '이리스', 'IRIS', '별을 읽는 마도사', 'wand', 18, 9, 1, 6, 4, [1, 2], 6, 8, { magic: true, shortRole: '마도사', bio: '별의 흐름으로 운명을 읽는 마도사. 두꺼운 갑옷도 꿰뚫는 마법으로 동료의 길을 연다.' }),
-    U('fin', '핀', 'FINN', '바람깃의 궁수', 'bow', 19, 7, 2, 7, 4, [2, 3], 7, 7, { fly: true, shortRole: '궁수 · 비행', bio: '바람의 정령과 계약한 궁수. 물과 수풀을 자유롭게 넘나들며 먼 거리에서 적을 견제한다.' }),
-    U('elian', '엘리안', 'ELIAN', '새벽의 치유사', 'heart', 20, 4, 2, 6, 4, [1, 1], 6, 6, { heal: 8, shortRole: '치유사', bio: '상처와 두려움을 함께 보듬는 새벽의 치유사. 가까운 동료의 생명력을 회복시킬 수 있다.' }),
-    U('raider', '산적 검객', 'RAIDER', '검은 송곳니단 · 검객', 'sword', 18, 6, 3, 4, 3, [1, 1], 10, 7, { team: 'e', portrait: 'enemy', shortRole: '검객' }),
-    U('bowman', '산적 궁수', 'BOWMAN', '검은 송곳니단 · 궁수', 'bow', 16, 6, 1, 5, 3, [2, 3], 12, 5, { team: 'e', portrait: 'enemy', shortRole: '궁수' }),
-    U('guard', '산적 경비병', 'GUARD', '검은 송곳니단 · 중갑병', 'shield', 22, 6, 5, 3, 2, [1, 1], 15, 5, { team: 'e', portrait: 'enemy', shortRole: '중갑병' }),
-    U('boss', '검은 송곳니', 'BLACK FANG', '해안을 약탈하는 산적 두목', 'crown', 30, 8, 4, 5, 0, [1, 2], 15, 3, { team: 'e', portrait: 'boss', boss: true, shortRole: '산적 두목' })
+    U('aren', '아렌', 'AREN', '선봉장 · 검사', 'sword', 26, 9, 4, 7, 4, [1, 1], 4, 7, { lord: true, shortRole: '선봉장', bio: '먼바다 너머의 세상을 꿈꾸는 신참 지휘관. 아직 서툴지만, 동료를 지키겠다는 서약만큼은 흔들리지 않는다.' }),
+    U('bram', '브람', 'BRAM', '철벽의 방패병', 'shield', 30, 8, 7, 3, 3, [1, 1], 3, 8, { shortRole: '방패병', bio: '오랜 전장을 견뎌온 노련한 방패병. 그의 방패 뒤에서는 누구도 두려움에 떨지 않는다.' }),
+    U('sera', '세라', 'SERA', '질풍의 기병', 'horse', 22, 8, 3, 9, 5, [1, 1], 6, 8, { mounted: true, shortRole: '기병', bio: '바람보다 빠르게 전장을 가로지르는 왕국의 정찰 기사. 빠른 이동과 연속 공격에 능하다.' }),
+    U('iris', '이리스', 'IRIS', '별을 읽는 마도사', 'wand', 18, 9, 1, 6, 4, [1, 2], 4, 8, { magic: true, shortRole: '마도사', bio: '별의 흐름으로 운명을 읽는 마도사. 두꺼운 갑옷도 꿰뚫는 마법으로 동료의 길을 연다.' }),
+    U('fin', '핀', 'FINN', '바람깃의 궁수', 'bow', 19, 7, 2, 7, 4, [2, 3], 5, 7, { fly: true, shortRole: '궁수 · 비행', bio: '바람의 정령과 계약한 궁수. 숲과 수풀을 자유롭게 넘나들며 먼 거리에서 적을 견제한다.' }),
+    U('elian', '엘리안', 'ELIAN', '새벽의 치유사', 'heart', 20, 4, 2, 6, 4, [1, 1], 3, 7, { heal: 8, shortRole: '치유사', bio: '상처와 두려움을 함께 보듬는 새벽의 치유사. 가까운 동료의 생명력을 회복시킬 수 있다.' }),
+    U('raider', '산적 검객', 'RAIDER', '검은 송곳니단 · 검객', 'sword', 18, 6, 3, 4, 3, [1, 1], 8, 7, { team: 'e', portrait: 'enemy', shortRole: '검객' }),
+    U('bowman', '산적 궁수', 'BOWMAN', '검은 송곳니단 · 궁수', 'bow', 16, 6, 1, 5, 3, [2, 3], 12, 6, { team: 'e', portrait: 'enemy', shortRole: '궁수' }),
+    U('guard', '산적 경비병', 'GUARD', '검은 송곳니단 · 중갑병', 'shield', 22, 6, 5, 3, 2, [1, 1], 14, 4, { team: 'e', portrait: 'enemy', shortRole: '중갑병' }),
+    U('boss', '검은 송곳니', 'BLACK FANG', '평원을 점거한 산적 두목', 'crown', 30, 8, 4, 5, 0, [1, 2], 11, 3, { team: 'e', portrait: 'boss', boss: true, shortRole: '산적 두목' })
   ];
   // 초반에는 아렌(늑대)·핀(앵무새)·엘리안(백조)만 출전. 나머지는 데이터를 남겨 두었으니 나중에 합류시킬 때 RESERVE_IDS에서 빼면 됩니다.
   const RESERVE_IDS = ['bram', 'sera', 'iris'];
   const INITIAL_UNITS = ALL_UNITS.filter(u => !RESERVE_IDS.includes(u.id));
   const ALLY_IDS = INITIAL_UNITS.filter(u => u.team === 'p').map(u => u.id);
-  const STEPS = [
-    { title: '첫 발을 내딛다', text: '<strong>아렌</strong>을 선택한 뒤, 파란 이동 범위 안의 금빛 표시 칸으로 이동하세요.', cue: '이동할 위치 확인' },
-    { title: '검을 드는 순간', text: '잘했어요. <strong>공격</strong>을 선택하고, 가까운 산적의 전투 예상을 확인하세요.', cue: '공격 가능한 적 확인' },
-    { title: '한 수 앞을 내다보다', text: '적에게 커서를 올려 피해와 명중, 반격을 확인하세요. 적을 <strong>클릭</strong>하면 바로 전투가 시작됩니다.', cue: '전투 예상 다시 보기' },
-    { title: '동료와 함께하는 전술', text: '다른 동료도 행동시켜 보세요. 모든 동료가 행동을 마치면 턴이 자동으로 끝나고, 먼저 끝내려면 <strong>턴 종료</strong>를 누르세요.', cue: '다음 동료 선택' },
-    { title: '왕국의 성문을 향해', text: '<strong>수풀의 회피 보너스</strong>를 활용해 성문을 지키는 검은 송곳니를 쓰러뜨리세요.', cue: '두목의 위치 확인' }
-  ];
-  const SAVE_KEY = 'oathbound_coast_v2', SETTINGS_KEY = 'oathbound_settings_v1';
+  const SAVE_KEY = 'oathbound_plains_v1', SETTINGS_KEY = 'oathbound_settings_v2';
   const safeRead = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch { return fallback; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let settings = { sound: false, tips: true, motion: true, ...safeRead(SETTINGS_KEY, {}) };
-  const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'aren', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, guide: 0, busy: false, over: false, logs: [{ turn: 1, msg: '아르델 남부 해안에 상륙했습니다. 첫 임무를 시작합니다.' }] });
+  const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'aren', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false, logs: [{ turn: 1, msg: '카르킨 평원에 도착했습니다. 검은 송곳니단의 야영지가 북동쪽에 있습니다.' }] });
   let S = freshState();
   const saved = safeRead(SAVE_KEY, null);
-  if (saved && saved.version === 2 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH) && !saved.over) {
-    S.units = saved.units; S.turn = saved.turn || 1; S.guide = Math.min(4, saved.guide || 0); S.logs = saved.logs || S.logs;
+  if (saved && saved.version === 2 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && MAP[u.y][u.x] !== '#') && !saved.over) {
+    S.units = saved.units; S.turn = saved.turn || 1; S.logs = saved.logs || S.logs;
   }
   const canvas = $('tacticalOverlay'), ctx = canvas.getContext('2d'); ctx.scale(2, 2);
   const unitNodes = new Map(); let toastTimer, hintTimer, audioContext, panDrag = null, suppressClickUntil = 0;
@@ -68,7 +60,7 @@
 
   function saveGame() {
     if (S.phase !== 'p' || S.busy) return;
-    safeWrite(SAVE_KEY, { version: 2, units: S.units, turn: S.turn, guide: S.guide, logs: S.logs, over: S.over });
+    safeWrite(SAVE_KEY, { version: 2, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
   }
   function notify(message) {
     const t = $('toast'); t.querySelector('span').textContent = message; t.classList.add('visible');
@@ -93,9 +85,8 @@
   function terrainAt(x, y) { return TERRAIN[MAP[y]?.[x]] || TERRAIN['.']; }
   function moveCost(u, x, y) {
     const t = MAP[y][x];
+    if (u.fly) return 1;   // 핀은 수림 위를 날아간다
     if (t === '#') return Infinity;
-    if (u.fly) return 1;
-    if (t === 'w') return Infinity;
     if (t === 'f') return u.mounted ? 3 : 2;
     return 1;
   }
@@ -114,7 +105,7 @@
     }
     return { costs, prev };
   }
-  function stops(u, reach) { return [...reach.costs.keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => !at(x, y) || at(x, y).id === u.id); }
+  function stops(u, reach) { return [...reach.costs.keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => MAP[y][x] !== '#' && (!at(x, y) || at(x, y).id === u.id)); }
   function pathTo(reach, x, y) { const path = []; let key = keyOf(x, y); while (key) { path.unshift(key.split(',').map(Number)); key = reach.prev.get(key); } return path; }
   function targets(u) { return enemies().filter(e => inRange(u, dist(u, e))); }
   function healTargets(u) { return allies().filter(a => a.hp < a.max && dist(u, a) <= 2); }
@@ -188,7 +179,7 @@
     const healMode = isActing && S.mode === 'heal';
     panel.className = `unit-panel panel${forecasting ? ' has-forecast' : ''}`;
     const place = terrainAt(u.x, u.y);
-    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? 'ARDEL KINGDOM' : 'BLACK FANG CLAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>01</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div></div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 동료를 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ' · 치유 ' + u.heal : '')}</span></div>`}`;
+    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? 'ARDEL COMPANY' : 'BLACK FANG CLAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>01</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div></div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 동료를 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ' · 치유 ' + u.heal : '')}</span></div>`}`;
     // 행동 메뉴(공격/스킬/아이템/대기)는 지도 위 캐릭터 옆 창(#actionMenu)에서 처리합니다.
     if ($('cancelAction')) $('cancelAction').onclick = cancelAction;
     if ($('confirmAttack')) $('confirmAttack').onclick = confirmAttack;
@@ -256,23 +247,13 @@
     card.style.left = `${(d.x + .5) / MW * 100}%`; card.style.top = `${(d.y + .5) / MH * 100}%`;
     card.style.transform = `scale(${1 / S.zoom}) translate(${tx}, ${ty})`;
   }
-  function renderTutorial() {
-    const n = S.guide, step = STEPS[n];
-    $('tutorialCurrent').textContent = String(n + 1).padStart(2, '0');
-    $('tutorialTitle').textContent = step.title; $('tutorialText').innerHTML = step.text;
-    $('tutorialCue').innerHTML = `${step.cue}${icon('arrow')}`;
-    [...$('tutorialProgress').children].forEach((el, i) => el.classList.toggle('active', i <= n));
-    $('guideMarker').style.display = n === 0 && settings.tips ? 'block' : 'none';
-    $('guideMarker').style.left = `${9 / MW * 100}%`; $('guideMarker').style.top = '70%';
-  }
   function renderTurn() {
     $('turnNumber').textContent = String(S.turn).padStart(2, '0');
     $('phaseEnglish').textContent = S.phase === 'p' ? 'PLAYER PHASE' : 'ENEMY PHASE';
     $('phaseKorean').innerHTML = `<i style="${S.phase === 'e' ? 'background:#cc9677' : ''}"></i>${S.phase === 'p' ? '아군 페이즈' : '적군 페이즈'}`;
     $('endTurn').disabled = S.phase === 'e' || S.busy || S.over;
   }
-  function renderAll() { renderUnits(); renderRoster(); renderInspector(); renderTutorial(); renderTurn(); drawOverlay(); renderActionMenu(); renderPreview(); }
-  function setGuide(n) { if (n > S.guide) { S.guide = Math.min(4, n); renderTutorial(); } }
+  function renderAll() { renderUnits(); renderRoster(); renderInspector(); renderTurn(); drawOverlay(); renderActionMenu(); renderPreview(); }
   function drawCell(x, y, fill, stroke = null, inset = 1.5) {
     const px = x * CW + inset, py = y * CW + inset, size = CW - inset * 2;
     ctx.beginPath(); ctx.roundRect(px, py, size, size, 1.8); ctx.fillStyle = fill; ctx.fill();
@@ -283,7 +264,7 @@
     for (const [x, y] of stops(e, r)) {
       for (let dy = -e.range[1]; dy <= e.range[1]; dy++) for (let dx = -e.range[1]; dx <= e.range[1]; dx++) {
         if (!inRange(e, Math.abs(dx) + Math.abs(dy)) || !inBounds(x + dx, y + dy)) continue;
-        if (MAP[y + dy][x + dx] !== '#') cells.add(keyOf(x + dx, y + dy));
+        if (MAP[y + dy][x + dx] !== '#' && MAP[y][x] !== '#') cells.add(keyOf(x + dx, y + dy));
       }
     }
     return cells;
@@ -313,7 +294,7 @@
     if (u && ['attack', 'forecast', 'heal'].includes(S.mode)) {
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         const n = Math.abs(x - u.x) + Math.abs(y - u.y);
-        if ((S.mode === 'heal' ? n <= 2 : inRange(u, n)) && MAP[y][x] !== '#') drawCell(x, y, S.mode === 'heal' ? '#96c88d30' : '#b5553635', S.mode === 'heal' ? '#d1e3b966' : '#ffd4a86b');
+        if ((S.mode === 'heal' ? n <= 2 : inRange(u, n)) && MAP[y][x] !== '#' && MAP[y][x] !== 'f') drawCell(x, y, S.mode === 'heal' ? '#96c88d30' : '#b5553635', S.mode === 'heal' ? '#d1e3b966' : '#ffd4a86b');
       }
     }
     if (S.path.length > 1 && S.mode === 'move') {
@@ -368,7 +349,6 @@
     S.origin = { x: u.x, y: u.y }; S.busy = true;
     const path = pathTo(S.reach, x, y); S.path = []; S.hover = null; renderTurn(); drawOverlay();
     await walk(u, path); S.busy = false; S.mode = 'action';
-    if (u.id === 'aren' && (x !== S.origin.x || y !== S.origin.y)) setGuide(1);
     log(`${u.name}, ${labelAt(x, y)}(으)로 이동.`); renderAll(); inspectTerrain(x, y); sound();
     if (!targets(u).length && !u.heal && settings.tips) notify('공격할 적이 없습니다. 대기하거나 이동을 취소하세요.');
   }
@@ -377,7 +357,7 @@
     const foes = targets(u); if (!foes.length) { notify('사거리 안에 공격할 적이 없습니다.'); return; }
     S.mode = 'attack'; S.target = null; S.previewId = null; S.focused = u.id; S.threatFocus = null;
     if (settings.tips) notify('적에게 커서를 올리면 전투 예상이 표시됩니다. 클릭하면 공격합니다.');
-    setGuide(2); renderAll(); sound();
+    renderAll(); sound();
   }
   function enterHeal() {
     const u = selected(); if (!u || !u.heal || S.busy) return;
@@ -437,7 +417,7 @@
     if (!a || !d || d.hp <= 0 || S.busy || !inRange(a, dist(a, d))) return;
     S.busy = true; S.mode = 'idle'; S.target = null; S.origin = null; S.hover = null; renderAll();
     await battle(a, d); a.done = true; S.selected = null; S.focused = a.id; S.mode = 'idle'; S.busy = false;
-    setGuide(3); renderAll();
+    renderAll();
     if (!checkEnd()) { saveGame(); autoEndTurn(); }
   }
   async function healUnit(target) {
@@ -478,7 +458,6 @@
     if (S.busy || S.phase !== 'p' || S.over) return;
     if (S.origin && selected()) { selected().done = true; S.origin = null; }
     S.busy = true; S.phase = 'e'; S.mode = 'idle'; S.selected = null; S.target = null; S.reach = null; S.path = []; S.hover = null; S.threatFocus = null;
-    if (S.guide >= 3) setGuide(4);
     log('적군 페이즈가 시작됩니다.'); renderAll();
     if (window.innerWidth <= 760) $('mapStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
     await showPhase(true);
@@ -491,10 +470,10 @@
     const won = getUnit('boss').hp <= 0, lost = getUnit('aren').hp <= 0;
     if (!won && !lost) return false;
     S.over = true; S.selected = null; S.mode = 'idle'; S.busy = false; S.origin = null;
-    if (won) log('아르델 성문을 되찾았습니다.');
+    if (won) log('검은 송곳니를 쓰러뜨리고 카르킨 평원을 되찾았습니다.');
     else log('아렌이 쓰러졌습니다. 임무를 다시 준비하세요.');
     safeWrite(SAVE_KEY, null); renderAll();
-    showModal(won ? '첫 번째 서약을 지키다' : '아직 끝나지 않은 이야기', won ? 'CHAPTER 01 · VICTORY' : 'CHAPTER 01 · DEFEAT', `<div class="result-intro"><div class="victory-emblem">${icon(won ? 'crown' : 'shield')}</div><h3>${won ? '아르델에 다시 평화가 찾아왔습니다.' : '아렌이 전투불능이 되었습니다.'}</h3><p>${won ? `${S.turn}턴 만에 첫 임무를 완수했습니다.<br>동료들과 함께 지켜낸 첫 번째 서약입니다.` : '수풀의 회피 보너스와 엘리안의 치유를 활용해<br>다시 한번 동료들과 함께 도전해 보세요.'}</p></div><div class="modal-actions"><button class="gold-button" data-modal-action="restart">${icon('reset')}다시 출격</button></div>`);
+    showModal(won ? '첫 번째 서약을 지키다' : '아직 끝나지 않은 이야기', won ? 'CHAPTER 01 · VICTORY' : 'CHAPTER 01 · DEFEAT', `<div class="result-intro"><div class="victory-emblem">${icon(won ? 'crown' : 'shield')}</div><h3>${won ? '카르킨 평원에 다시 평화가 찾아왔습니다.' : '아렌이 전투불능이 되었습니다.'}</h3><p>${won ? `${S.turn}턴 만에 첫 임무를 완수했습니다.<br>동료들과 함께 지켜낸 첫 번째 서약입니다.` : '수풀의 회피 보너스와 엘리안의 치유를 활용하고, 야영지의 경비를<br>하나씩 끌어내 다시 한번 동료들과 함께 도전해 보세요.'}</p></div><div class="modal-actions"><button class="gold-button" data-modal-action="restart">${icon('reset')}다시 출격</button></div>`);
     return true;
   }
   function toggleGrid() { S.grid = !S.grid; $('gridToggle').setAttribute('aria-pressed', S.grid); drawOverlay(); sound(); }
@@ -520,24 +499,24 @@
   function openPanel(name) {
     if (name === 'battle') { closeModal(); $('mapStage').focus({ preventScroll: true }); return; }
     if (name === 'guide') {
-      showModal('전술의 첫걸음', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">한 장의 카드가 한 명의 동료가 됩니다. 동료를 선택하고, 지형을 읽고, 당신만의 전술로 아르델의 성문을 되찾으세요.</p><div class="guide-grid">${[['grass','평지 · 자유로운 이동','이동력 1 소모. 드넓은 평야에서 동료를 전개하고, 적의 옆을 파고드세요.'],['tree','수풀 · 유리한 엄폐','이동력 2 소모. 회피 +20%. 기병은 이동력 3을 소모합니다.'],['waves','바다 · 자연의 경계','지상 유닛은 진입 불가. 비행 궁수 핀은 바다와 수풀을 이동력 1로 통과합니다.'],['castle','왕국 · 지켜야 할 서약','안뜰은 방어 +2, 회피 +15%. 성문은 방어 +3. 성벽은 통과할 수 없습니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 또는 치유 → 행동 완료</strong><br>동료를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆에 뜨는 메뉴에서 공격·스킬·아이템·대기 중 행동을 고르세요. 사거리 안에 적이 없으면 공격과 스킬은 회색으로 비활성화됩니다(치유사의 스킬 제외). 지도는 마우스로 드래그해 움직일 수 있습니다. 행동 전에는 우클릭이나 취소 버튼으로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 마법은 상대 방어의 절반을 무시합니다. 치명타 피해는 3배입니다.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>동료 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      showModal('전술의 첫걸음', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">한 장의 카드가 한 명의 동료가 됩니다. 동료를 선택하고, 지형을 읽고, 당신만의 전술로 검은 송곳니단의 야영지를 무너뜨리세요.</p><div class="guide-grid">${[['grass','평지 · 자유로운 이동','이동력 1 소모. 드넓은 평원에서 동료를 전개하고, 적의 옆을 파고드세요.'],['tree','수풀 · 유리한 엄폐','이동력 2 소모, 회피 +20%. 기병은 이동력 3을 씁니다. 발밑의 수풀을 엄폐물로 쓰세요.'],['flag','도적 야영지 · 적의 근거지','야영지 발판은 방어 +1, 회피 +10%. 두목은 이 안에 버티고 있습니다.'],['castle','수림 · 지나갈 수 없는 벽','지상 유닛은 통과 불가. 비행 특성의 핀은 수림조차 이동력 1로 넘어갑니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 또는 치유 → 행동 완료</strong><br>동료를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆에 뜨는 메뉴에서 공격·스킬·아이템·대기 중 행동을 고르세요. 사거리 안에 적이 없으면 공격과 스킬은 회색으로 비활성화됩니다(치유사의 스킬 제외). 지도는 마우스로 드래그해 움직일 수 있습니다. 행동 전에는 우클릭이나 취소 버튼으로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 마법은 상대 방어의 절반을 무시합니다. 치명타 피해는 3배입니다.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>동료 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'formation') {
       showModal('함께 서약한 동료들', 'YOUR COMPANY · 03 COMPANIONS', `<p class="modal-intro">이번 임무에는 세 동료가 함께합니다. 전투 중에는 출전 편성을 바꿀 수 없지만, 카드를 선택해 해당 동료에게 바로 명령할 수 있습니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
     } else if (name === 'codex') {
       showModal('서약의 동료 도감', `COMPANION ARCHIVE · 03 / 03`, `<p class="modal-intro">세 동료의 카드를 눌러 자세히 살펴보세요.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
     } else if (name === 'story') {
-      showModal('푸른 해안의 서약', 'THE CHRONICLES · CHAPTER 01', `<div class="story-quote">처음 쥔 검이 향해야 할 곳은<br>두려움이 아니라, 지켜야 할 사람들.</div><div class="story-section"><h3>아르델 왕국, 남부 해안</h3><p>왕국의 남쪽 관문이 산적단 ‘검은 송곳니’에게 점령당했습니다. 소식을 들은 신참 지휘관 아렌은 두 동료와 함께 여명의 바다를 건너 해안에 상륙합니다.</p><p>성문까지 이어진 길에는 깊은 수풀과 거친 적들이 기다리고 있습니다. 동료의 힘을 믿고, 첫 번째 서약을 지켜내세요.</p></div><div class="credits-note"><strong>제1장 임무</strong> · 산적 두목 검은 송곳니 처치<br>현재 제작된 플레이 구간은 제1장 전투입니다.</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      showModal('바람의 평원', 'THE CHRONICLES · CHAPTER 01', `<div class="story-quote">처음 쥔 검이 향해야 할 곳은<br>두려움이 아니라, 지켜야 할 사람들.</div><div class="story-section"><h3>카르킨 평원, 수림의 가장자리</h3><p>왕국으로 향하는 길목의 평원에 산적단 ‘검은 송곳니’가 야영지를 틀었습니다. 소식을 들은 신참 지휘관 아렌은 두 동료와 함께 수림을 지나 평원으로 들어섭니다.</p><p>바다도 성벽도 없는 열린 땅. 길을 막는 것은 오직 수림과 수풀, 그리고 야영지에 모여든 도적들뿐입니다. 동료의 힘을 믿고, 첫 번째 서약을 지켜내세요.</p></div><div class="credits-note"><strong>제1장 임무</strong> · 산적 두목 검은 송곳니 처치<br>현재 제작된 플레이 구간은 제1장 전투입니다.</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'settings') {
-      showModal('전장 설정', 'GAME SETTINGS', `<div class="setting-row"><div><h3>전투 효과음</h3><p>선택, 타격, 회복 시 작은 효과음을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="sound" aria-label="전투 효과음" aria-checked="${settings.sound}"></button></div><div class="setting-row"><div><h3>튜토리얼 힌트</h3><p>추천 이동 위치와 상황별 안내를 표시합니다.</p></div><button class="toggle-switch" role="switch" data-setting="tips" aria-label="튜토리얼 힌트" aria-checked="${settings.tips}"></button></div><div class="setting-row"><div><h3>전투 애니메이션</h3><p>페이즈 전환과 이동, 전투 연출을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="motion" aria-label="전투 애니메이션" aria-checked="${settings.motion}"></button></div><div class="credits-note">진행 상황은 현재 브라우저에 자동 저장됩니다.</div><div class="modal-actions"><button class="outline-button" data-modal-action="restart-confirm">${icon('reset')} 임무 재시작</button><button class="gold-button" data-modal-action="close">설정 완료</button></div>`);
+      showModal('전장 설정', 'GAME SETTINGS', `<div class="setting-row"><div><h3>전투 효과음</h3><p>선택, 타격, 회복 시 작은 효과음을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="sound" aria-label="전투 효과음" aria-checked="${settings.sound}"></button></div><div class="setting-row"><div><h3>전술 힌트</h3><p>이동·공격 시 상황별 안내 문구를 표시합니다.</p></div><button class="toggle-switch" role="switch" data-setting="tips" aria-label="전술 힌트" aria-checked="${settings.tips}"></button></div><div class="setting-row"><div><h3>전투 애니메이션</h3><p>페이즈 전환과 이동, 전투 연출을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="motion" aria-label="전투 애니메이션" aria-checked="${settings.motion}"></button></div><div class="credits-note">진행 상황은 현재 브라우저에 자동 저장됩니다.</div><div class="modal-actions"><button class="outline-button" data-modal-action="restart-confirm">${icon('reset')} 임무 재시작</button><button class="gold-button" data-modal-action="close">설정 완료</button></div>`);
     } else if (name === 'credits') {
-      showModal('작은 타일, 커다란 이야기', 'ART & ASSET CREDITS', `<p class="modal-intro">요청하신 <a href="https://github.com/mizael107/2d-assets" target="_blank" rel="noopener noreferrer">mizael107/2d-assets</a> 저장소에서 실제 타일을 가져와 이번 해안 전장에 적용했습니다.</p><div class="credits-pack"><span>TERRAIN · TREES · KINGDOM</span><h3>Tiny Town — Kenney</h3><p>평지, 수풀과 나무, 민가, 성벽과 왕국 성문에 사용했습니다.<br>원본 16×16 타일을 조합하고 지도의 색상 팔레트를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://kenney.nl/assets/tiny-town" target="_blank" rel="noopener noreferrer">원작자 페이지</a><a href="assets/tiles/LICENSE-Tiny-Town.txt" target="_blank" rel="noopener noreferrer">CC0 라이선스</a></div></div><div class="credits-pack"><span>THE DAWN SEA</span><h3>Water, grass and sand — Demetrius</h3><p>같은 저장소의 ‘16×16 tileset: water, grass and sand’에서 바다 타일을 사용했습니다. 물 타일을 잘라 색상과 대비를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-16x16-tileset-water-grass-and-sand" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://opengameart.org/content/16x16-tileset-water-grass-and-sand" target="_blank" rel="noopener noreferrer">원작자 · CC0 표기</a></div></div><div class="credits-note">두 팩 모두 원작자 페이지에서 CC0 표기를 확인했습니다.<br>해안선, 길과 지형 배치, 작은 돛단배, UI는 이 프로토타입을 위해 별도로 제작했습니다. 캐릭터 일러스트는 사용자의 카드 폴더에 있는 일러스트 카드입니다. 유료 에셋이나 원작 게임의 이미지는 사용하지 않았습니다.</div>`);
+      showModal('작은 타일, 커다란 이야기', 'ART & ASSET CREDITS', `<p class="modal-intro">요청하신 <a href="https://github.com/mizael107/2d-assets" target="_blank" rel="noopener noreferrer">mizael107/2d-assets</a> 저장소에서 실제 타일과 소품을 가져와 이번 평원 전장에 적용했습니다.</p><div class="credits-pack"><span>TERRAIN · TREES · SHRUBS</span><h3>Tiny Town — Kenney</h3><p>평원, 수림과 수풀, 바위, 꽃과 버섯 장식에 사용했습니다.<br>원본 16×16 타일을 조합하고 지도의 색상 팔레트를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://kenney.nl/assets/tiny-town" target="_blank" rel="noopener noreferrer">원작자 페이지</a><a href="assets/tiles/LICENSE-Tiny-Town.txt" target="_blank" rel="noopener noreferrer">CC0 라이선스</a></div></div><div class="credits-pack"><span>BANDIT CAMP · TENT · WAGON · BARREL</span><h3>Tent / Caravan / Wooden barrel — OpenGameArt (CC0)</h3><p>야영지 천막, 마차, 통에 사용했습니다. 벡터 원본을 지도 팔레트에 맞춰 다시 칠하고 크기를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent" target="_blank" rel="noopener noreferrer">Tent</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent-green" target="_blank" rel="noopener noreferrer">Tent (Green)</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-caravan" target="_blank" rel="noopener noreferrer">Caravan</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-wooden-barrel" target="_blank" rel="noopener noreferrer">Wooden barrel</a></div></div><div class="credits-note">세 팩 모두 원작자 페이지에서 CC0 표기를 확인했습니다.<br>평원 배치, 흙길, 야영지 화톳불, UI는 이 프로토타입을 위해 별도로 제작했습니다. 캐릭터 일러스트는 저장소의 SVG 카드 일러스트입니다. 유료 에셋이나 원작 게임의 이미지는 사용하지 않았습니다.</div>`);
     } else if (name === 'log') {
-      showModal('해안의 전투 기록', `BATTLE JOURNAL · TURN ${String(S.turn).padStart(2,'0')}`, `<p class="modal-intro">가장 최근의 기록부터 표시합니다.</p>${S.logs.slice().reverse().map(l=>`<div class="log-entry"><span>TURN ${String(l.turn).padStart(2,'0')}</span><span>${l.msg}</span></div>`).join('')}`);
+      showModal('평원의 전투 기록', `BATTLE JOURNAL · TURN ${String(S.turn).padStart(2,'0')}`, `<p class="modal-intro">가장 최근의 기록부터 표시합니다.</p>${S.logs.slice().reverse().map(l=>`<div class="log-entry"><span>TURN ${String(l.turn).padStart(2,'0')}</span><span>${l.msg}</span></div>`).join('')}`);
     }
   }
   function showCard(id) {
     const u = INITIAL_UNITS.find(u=>u.id===id); if (!u) return;
-    showModal(u.name, `COMPANION CARD · ${u.en}`, `<div style="display:flex;align-items:center;gap:22px"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}" style="width:43%;height:220px;object-fit:contain;background:radial-gradient(ellipse,#98a16619,transparent 70%)"><div><span class="eyebrow">ARDEL KINGDOM</span><h3 style="font-size:16px;margin-top:12px">${u.role}</h3><p style="margin-top:10px">${u.bio}</p></div></div><div class="unit-stats" style="padding-top:22px;border-top:1px solid #54624466"><div class="unit-stat"><span>생명력</span><b>${u.max}</b></div><div class="unit-stat"><span>${u.magic?'마력':'공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>방어</span><b>${u.def}</b></div><div class="unit-stat"><span>이동</span><b>${u.mv}</b></div></div><div class="credits-note">사거리 ${fmtRange(u)} · 속도 ${u.spd}${u.fly?' · 비행: 바다와 수풀을 자유롭게 통과':''}${u.magic?' · 마법: 방어의 절반을 무시':''}${u.heal?' · 치유: 2칸 내 동료의 HP 8 회복':''}</div><div class="modal-actions"><button class="outline-button" data-modal-action="codex">도감으로</button><button class="gold-button" data-formation="${u.id}">전장에서 선택 ${icon('arrow')}</button></div>`);
+    showModal(u.name, `COMPANION CARD · ${u.en}`, `<div style="display:flex;align-items:center;gap:22px"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}" style="width:43%;height:220px;object-fit:contain;background:radial-gradient(ellipse,#98a16619,transparent 70%)"><div><span class="eyebrow">ARDEL COMPANY</span><h3 style="font-size:16px;margin-top:12px">${u.role}</h3><p style="margin-top:10px">${u.bio}</p></div></div><div class="unit-stats" style="padding-top:22px;border-top:1px solid #54624466"><div class="unit-stat"><span>생명력</span><b>${u.max}</b></div><div class="unit-stat"><span>${u.magic?'마력':'공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>방어</span><b>${u.def}</b></div><div class="unit-stat"><span>이동</span><b>${u.mv}</b></div></div><div class="credits-note">사거리 ${fmtRange(u)} · 속도 ${u.spd}${u.fly?' · 비행: 수림과 수풀을 자유롭게 통과':''}${u.magic?' · 마법: 방어의 절반을 무시':''}${u.heal?' · 치유: 2칸 내 동료의 HP 8 회복':''}</div><div class="modal-actions"><button class="outline-button" data-modal-action="codex">도감으로</button><button class="gold-button" data-formation="${u.id}">전장에서 선택 ${icon('arrow')}</button></div>`);
   }
   function restartConfirm() {
     if (S.busy) return notify('현재 행동이 끝난 뒤 재시작할 수 있습니다.');
@@ -546,7 +525,7 @@
   function restart() {
     if (S.busy) return;
     S = freshState(); safeWrite(SAVE_KEY, null); $('gridToggle').setAttribute('aria-pressed','false'); $('threatToggle').setAttribute('aria-pressed','false');
-    $('lastLog').textContent = '해안에 상륙했습니다.'; closeModal(); resetMap(); renderAll(); saveGame(); notify('제1장 · 푸른 해안의 서약을 다시 시작합니다.');
+    $('lastLog').textContent = '카르킨 평원에 도착했습니다.'; closeModal(); resetMap(); renderAll(); saveGame(); notify('제1장 · 바람의 평원을 다시 시작합니다.');
   }
 
   $('world').addEventListener('click', event => {
@@ -590,14 +569,6 @@
   $('gridToggle').onclick=toggleGrid; $('threatToggle').onclick=toggleThreat;
   $('zoomIn').onclick=()=>zoomBy(.1); $('zoomOut').onclick=()=>zoomBy(-.1); $('zoomReset').onclick=resetMap;
   $('focusMap').onclick=()=>{resetMap();notify('전장 지도를 원래 위치로 되돌렸습니다.');};
-  $('tutorialCue').onclick=()=>{
-    if(S.busy||S.over)return;
-    if(S.guide===0){selectUnit('aren');$('guideMarker').classList.add('emphasis');setTimeout(()=>$('guideMarker').classList.remove('emphasis'),2500);notify('아렌을 금빛 칸(J · 08)으로 이동하세요.');}
-    else if(S.guide===1||S.guide===2){const u=selected();if(u&&targets(u).length)enterAttack();else notify('동료를 이동시켜 적을 사거리 안에 넣으세요.');}
-    else if(S.guide===3){const next=allies().find(u=>!u.done&&u.id!=='aren');if(next)selectUnit(next.id,true);else notify('턴 종료를 누르면 적군의 차례가 됩니다.');}
-    else {focusEnemy('boss');S.threatFocus='boss';drawOverlay();notify('북동쪽 왕국 성문을 지키는 검은 송곳니가 목표입니다.');}
-    if(window.innerWidth<=760)$('mapStage').scrollIntoView({behavior:'smooth',block:'center'});
-  };
   document.querySelectorAll('[data-panel]').forEach(button=>button.addEventListener('click',()=>openPanel(button.dataset.panel)));
   $('closeModal').onclick=closeModal;
   $('appModal').addEventListener('click',event=>{if(event.target===$('appModal')){const r=$('appModal').getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeModal();}});
@@ -606,7 +577,7 @@
     if(action==='close')closeModal();else if(action==='codex')openPanel('codex');else if(action==='restart-confirm')restartConfirm();else if(action==='restart')restart();
     const formation=event.target.closest('[data-formation]');if(formation){closeModal();selectUnit(formation.dataset.formation,true);if(window.innerWidth<=760)$('mapStage').scrollIntoView({behavior:'smooth',block:'center'});}
     const card=event.target.closest('[data-codex]');if(card)showCard(card.dataset.codex);
-    const setting=event.target.closest('[data-setting]');if(setting){const key=setting.dataset.setting;settings[key]=!settings[key];setting.setAttribute('aria-checked',settings[key]);safeWrite(SETTINGS_KEY,settings);renderTutorial();if(key==='sound')sound();}
+    const setting=event.target.closest('[data-setting]');if(setting){const key=setting.dataset.setting;settings[key]=!settings[key];setting.setAttribute('aria-checked',settings[key]);safeWrite(SETTINGS_KEY,settings);if(key==='sound')sound();}
   });
   document.addEventListener('keydown',event=>{
     if($('appModal').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
@@ -630,8 +601,8 @@
   $('mapStage').addEventListener('pointerup',stopDrag);$('mapStage').addEventListener('pointercancel',stopDrag);
   window.addEventListener('beforeunload',saveGame);
   const art=document.querySelector('.map-art');const artReady=()=>$('mapLoading').classList.add('loaded');if(art.complete)artReady();else art.addEventListener('load',artReady,{once:true});
-  renderAll();inspectTerrain(6,7);applyTransform();
+  renderAll();inspectTerrain(4,7);applyTransform();
   if(saved && saved.version===2 && !saved.over)setTimeout(()=>notify('저장된 제1장 전투를 이어서 진행합니다.'),800);
   // A small, read-only inspection surface for local, automated gameplay checks.
-  window.Oathbound = { getState:()=>structuredClone({...S,reach:null}), terrain:MAP.slice(), select:selectUnit };
+  window.Oathbound = { getState:()=>structuredClone({...S,reach:null}), terrain:MAP.slice(), select:selectUnit, reachOf:id=>[...reachable(getUnit(id)).costs.keys()] };
 })();

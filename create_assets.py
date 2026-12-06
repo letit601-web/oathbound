@@ -1,8 +1,8 @@
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageChops
 from pathlib import Path
 import random, json, math
 random.seed(12)
-A=Path('/home/user/assets')
+A=Path('/home/user/oathbound/assets')
 raw=Image.open(A/'tiles/tiny-town.png').convert('RGBA')
 palette={
  (63,38,49):(48,58,48),(61,33,45):(43,51,43),(38,43,68):(38,51,48),
@@ -19,7 +19,6 @@ for y in range(raw.height):
   r,g,b,a=pix[x,y]
   if a and (r,g,b) in palette: pix[x,y]=(*palette[(r,g,b)],a)
 raw.save(A/'tiles/tiny-town-muted.png')
-def tile(x,y):return raw.crop((x*16,y*16,x*16+16,y*16+16))
 # A low-contrast recolor of Demetrius's CC0 water tile from the same GitHub collection.
 waterraw=Image.open(A/'references/oga-16x16-tileset-water-grass-and-sand_voda_pesok_trava_revision_2.png').convert('RGB').crop((0,0,16,16))
 water=Image.new('RGB',(16,16));wp=water.load()
@@ -28,148 +27,162 @@ for y in range(16):
   r,g,b=waterraw.getpixel((x,y));v=(r+g+b)/3;f=(v-130)/125
   wp[x,y]=(int(54+f*13),int(100+f*17),int(113+f*16))
 water.save(A/'tiles/sea.png')
-W,H=576,320;ox=64
-im=Image.new('RGB',(W,H))
-for y in range(0,H,16):
- for x in range(0,W,16): im.paste(water,(x,y))
-land=Image.new('L',(W,H),0);ld=ImageDraw.Draw(land)
-coast=[(ox+175,0),(ox+169,22),(ox+154,40),(ox+151,63),(ox+137,81),(ox+140,101),(ox+122,121),(ox+116,142),(ox+97,163),(ox+82,187),(ox+81,208),(ox+91,230),(ox+108,251),(ox+129,271),(ox+161,290),(ox+203,300),(ox+237,320),(ox+392,320),(ox+421,302),(ox+454,298),(ox+481,278),(ox+512,263),(ox+512,0)]
-ld.polygon(coast,fill=255)
-# Pixel-rounded sand and sea foam contour.
-wide=land.filter(ImageFilter.MaxFilter(17));foam=land.filter(ImageFilter.MaxFilter(23));foam.paste(0,(0,0),wide)
-foamLayer=Image.new('RGB',(W,H),(108,155,151));im.paste(foamLayer,(0,0),foam.point(lambda p:int(p*.66)))
-beach=Image.new('RGB',(W,H),(190,171,122));im.paste(beach,(0,0),wide)
-shore=ImageDraw.Draw(im)
-# Little grain in the sandy rim.
-for i in range(1700):
+
+# ---------------------------------------------------------------------------
+# Chapter 01 - open plains with the Black Fang camp.
+# No sea and no kingdom walls: the field is a wide meadow hemmed in by
+# woodland, and the raiders' tents sit on the north-east rise.
+# ---------------------------------------------------------------------------
+W,H,C=576,320,32
+GRASS=(139,162,105);G2=(131,154,98);G3=(147,170,111);G4=(122,146,92);G5=(152,174,116)
+DIRT=(163,144,100);D2=(173,153,108);D3=(151,133,93)
+terrain=[
+ "##################",
+ "###......#..#..###",
+ "##..f.f...ccc...##",
+ "#......f..ccc..f.#",
+ "#..f.....f.c.f...#",
+ "#....f..f...f....#",
+ "#...f.....f...ff.#",
+ "##....f.........##",
+ "###..f.f.....f.###",
+ "##################",
+]
+assert len(terrain)==10 and all(len(r)==18 for r in terrain)
+
+im=Image.new('RGB',(W,H),GRASS)
+d=ImageDraw.Draw(im)
+# large soft meadow patches
+for i in range(64):
+ cx,cy=random.randrange(-50,W+50),random.randrange(-40,H+40)
+ rw,rh=random.randrange(60,170),random.randrange(30,90)
+ patch=Image.new('L',(W,H),0);pd=ImageDraw.Draw(patch)
+ pd.ellipse((cx-rw,cy-rh,cx+rw,cy+rh),fill=random.randrange(35,80))
+ im.paste(Image.new('RGB',(W,H),random.choice([G2,G3,G4])),(0,0),patch)
+# fine grain
+for i in range(70000):
  x=random.randrange(W);y=random.randrange(H)
- if wide.getpixel((x,y)) and not land.getpixel((x,y)):
-  shore.point((x,y),fill=random.choice(['#b2a575','#d1bb87','#bda975']))
-grass=Image.new('RGB',(W,H),(139,162,105))
-for y in range(0,H,16):
- for x in range(0,W,16):
-  r=random.random();t=tile(1,0) if r<.52 else tile(0,0)
-  grass.paste(t,(x,y),t)
-im.paste(grass,(0,0),land)
-d=ImageDraw.Draw(im)
-# Light irregular patches stop the grass from looking like a checkerboard.
-for i in range(115):
- x=random.randrange(ox+95,W);y=random.randrange(H)
- if land.getpixel((x,y)):
-  d.rectangle((x,y,x+random.choice([1,2]),y+1),fill=random.choice(['#8fa96d','#849f65','#92a96e']))
+ c=im.getpixel((x,y))
+ if c[1]>c[0] and c[1]>c[2]: d.point((x,y),fill=random.choice([G2,G3,G4,(120,144,89),G5]))
+# small grass tufts
+for i in range(1900):
+ x=random.randrange(2,W-3);y=random.randrange(2,H-3)
+ c=im.getpixel((x,y))
+ if c[1]>c[0] and c[1]>c[2]:
+  col=random.choice([(120,144,89),G5])
+  d.point((x,y),fill=col);d.point((x+1,y-1),fill=col);d.point((x+2,y),fill=col)
+# trampled ground under the camp
+campmask=Image.new('L',(W,H),0);cd=ImageDraw.Draw(campmask)
+cd.ellipse((8.7*C,1.4*C,13.5*C,5.2*C),fill=200)
+cd.ellipse((7.4*C,2.6*C,10.6*C,5.6*C),fill=120)
+im.paste(Image.new('RGB',(W,H),DIRT),(0,0),campmask)
+for i in range(11000):
+ x=random.randrange(W);y=random.randrange(H)
+ if campmask.getpixel((x,y))>80:
+  d.point((x,y),fill=random.choice([D2,D3,(168,148,104)]))
+# worn track: marching column -> camp
+track=[(3.0,8.4),(4.4,8.0),(5.8,7.5),(7.2,6.9),(8.4,6.1),(9.4,5.2),(10.2,4.4),(10.6,3.7)]
+for i in range(len(track)-1):
+ x0,y0=track[i];x1,y1=track[i+1]
+ for t in range(64):
+  f=t/64
+  px_=(x0+(x1-x0)*f)*C+random.uniform(-8,8)
+  py_=(y0+(y1-y0)*f)*C+random.uniform(-7,7)
+  d.ellipse((px_-8,py_-5,px_+8,py_+5),fill=random.choice([DIRT,D2,D3]))
+# pebbles
+for i in range(220):
+ seg=random.randrange(len(track)-1);t=random.random()
+ x0,y0=track[seg];x1,y1=track[seg+1]
+ px_=(x0+(x1-x0)*t)*C+random.uniform(-10,10);py_=(y0+(y1-y0)*t)*C+random.uniform(-8,8)
+ d.point((px_,py_),fill=random.choice([(196,186,156),(120,106,78),(210,200,170)]))
 
-def put(tx,ty,x,y):
- t=tile(tx,ty);im.paste(t,(ox+int(x*16),int(y*16)),t)
-def sprite(sx,sy,sw,sh,x,y):
- t=raw.crop((sx*16,sy*16,(sx+sw)*16,(sy+sh)*16));im.paste(t,(ox+int(x*16),int(y*16)),t)
-def pixel_shadow(x,y,w,h):
- ov=Image.new('RGBA',im.size);od=ImageDraw.Draw(ov);od.ellipse((ox+x,y,ox+x+w,y+h),fill=(36,53,39,53));im.paste(ov,(0,0),ov)
-# Roads: make a narrow, organic dirt road with stone flecks to the kingdom gate.
-road=[(ox+144,247),(ox+188,247),(ox+216,228),(ox+258,230),(ox+276,207),(ox+276,177),(ox+325,173),(ox+353,151),(ox+388,151),(ox+424,133),(ox+424,112)]
-d=ImageDraw.Draw(im);d.line(road,fill='#aa996a',width=14,joint='curve');d.line(road,fill='#c4ad7a',width=10,joint='curve')
-for x,y in road:
- d.ellipse((x-6,y-6,x+6,y+6),fill='#c4ad7a')
-for i in range(160):
- j=random.randrange(len(road)-1);a,b=road[j],road[j+1];t=random.random();x=int(a[0]+(b[0]-a[0])*t+random.randrange(-4,5));y=int(a[1]+(b[1]-a[1])*t+random.randrange(-4,5));d.rectangle((x,y,x+2,y+1),fill=random.choice(['#b6a371','#d1b785','#b8a778']))
-# The kingdom's interior paving.
-d.rectangle((ox+352,3,ox+511,112),fill='#929d85')
-for yy in range(1,7):
- for xx in range(22,32):
-  if (xx+yy)%3==0:put(7,3,xx,yy)
-# Outer northern wall.
-for x in range(22,32): put(1,8,x,0)
-for y in range(1,6):
- put(3,8,22,y);put(6,8,31,y)
-# The red-roofed royal hall.
-for yy in range(2):
- for xx in range(4): put(([4,5,5,6][xx]),4+yy,25+xx,1+yy)
-for xx in range(4):put([4,5,5,7][xx],6,25+xx,3)
-for xx in range(4):put([4,5,6,7][xx],7,25+xx,4)
-# Front curtain wall, tall enough to be a landmark.
-for xx in range(22,32):
- put(1,8,xx,5);put(1,9,xx,6);put(1,10,xx,7)
-# Battlement corner towers.
-for bx in (22,29):
- for yy in range(3):
-  for xx in range(3): put(xx,8+yy,bx+xx,yy)
- for yy in range(3):
-  for xx in range(3): put(xx,8+yy,bx+xx,5+yy)
- put(5,10,bx+1,1);put(5,10,bx+1,6)
-# Two-wide open gate.
-put(3,9,26,6);put(4,9,27,6);put(3,10,26,7);put(4,10,27,7)
-# Hand-finished flags and blue-gold kingdom banners.
-d=ImageDraw.Draw(im)
-for x,y in [(ox+367,0),(ox+479,0),(ox+383,92),(ox+479,92)]:
- d.rectangle((x,y,x+1,y+19),fill='#d9c08a')
- d.polygon([(x+2,y+1),(x+13,y+1),(x+10,y+6),(x+2,y+7)],fill='#345e67');d.line((x+3,y+2,x+10,y+2),fill='#d5bf85')
-for x in (ox+405,ox+454):
- d.rectangle((x,89,x+6,102),fill='#335c64');d.polygon([(x,102),(x+6,102),(x+3,107)],fill='#335c64');d.line((x+1,92,x+5,92),fill='#d8bf80')
-# Small coastal village outside the walls.
-def house(x,y,red=False):
- pixel_shadow(x*16-2,(y+3)*16-2,54,9)
- for row in range(2):
-  for col in range(3):put((4 if red else 0)+col,4+row,x+col,y+row)
- for col in range(3):put([4,5,7][col] if red else [0,1,3][col],6,x+col,y+2)
- for col in range(3):put([4,5,7][col] if red else [0,1,3][col],7,x+col,y+3)
-house(18,2,False);house(27,10,True);house(21,11,False)
-# Garden enclosure, well, crates, fences.
-for xx in range(19,23):put(9,6,xx,8)
-put(8,6,18,8);put(10,6,23,8)
-put(8,8,24,9);put(10,8,25,10);put(11,8,28,14);put(11,3,21,6)
-for x,y in [(18,7),(20,7),(22,7)]: put(4,2,x,y)
-# Forest clusters, made from the real Tiny Town trees.
-# Each cluster mixes large-canopy trees, small trees, and bushes in depth order.
-trees=[(9,0),(10,0),(11,0),(13,0),(14,0),(15,1),(11,2),(12,2),(14,3),(16,1),(17,0),
- (12,7),(13,7),(14,7),(13,9),(15,8),(11,10),(12,11),(14,11),(16,9),(15,12),
- (18,14),(19,14),(20,15),(19,16),(18,17),(21,16),(20,18),(22,18),
- (29,15),(30,14),(31,14),(30,16),(29,17),(31,18),
- (8,17),(10,18),(12,18),(14,19),(15,18),(17,19)]
-for x,y in sorted(trees,key=lambda p:p[1]):
- px=ox+x*16;py=y*16
- if 0<=px<W and 0<=py<H and land.getpixel((min(W-1,px+8),min(H-1,py+10))):
-  if (x+y)%4==0:
-   pixel_shadow(x*16-1,y*16+17,24,7);sprite(6,0,3,3,x-.8,y-1)
-  else:
-   pixel_shadow(x*16-2,y*16+21,24,7);put(4,0,x,y);put(4,1,x,y+1)
-  if (x+y)%3==0:put(4,2,x-.5,y+1.6)
-# Flowered meadows, little stones and mushrooms.
-for x,y in [(8,5),(9,9),(10,12),(16,14),(17,6),(24,16),(26,16),(27,8),(13,16),(24,4),(6,12)]:
- px=ox+x*16;py=y*16
- if 0<=py<H and land.getpixel((px+8,py+8)):put(2,0,x,y)
-for x,y in [(12,6),(16,12),(17,3),(28,17)]:put(5,2,x,y)
-# A weathered jetty in the western cove.
-d=ImageDraw.Draw(im)
-for y in range(245,258,4):
- d.rectangle((ox+50,y,ox+99,y+2),fill='#917a54');d.line((ox+50,y,ox+99,y),fill='#b19868')
-for x in (ox+52,ox+96):
- for y in (244,256):d.rectangle((x,y,x+2,y+3),fill='#5a6351')
-# A tiny sailboat, a bespoke accent (not a downloaded sprite).
-bx,by=ox+33,232
-d.polygon([(bx-13,by),(bx+13,by),(bx+8,by+5),(bx-7,by+5)],fill='#b89969');d.line((bx-11,by+1,bx+11,by+1),fill='#e0c58e',width=1)
-d.line((bx,by-24,bx,by),fill='#bda776',width=2);d.polygon([(bx-2,by-23),(bx-2,by-3),(bx-14,by-4)],fill='#d9d3ac');d.polygon([(bx+2,by-22),(bx+11,by-5),(bx+2,by-5)],fill='#b2bea2')
-# A few quiet sea rocks and wavelets.
-for x,y in [(90,92),(164,43),(140,158),(118,285),(509,311),(545,301)]:
- d.line((x-6,y+3,x+8,y+3),fill='#699190');d.polygon([(x-4,y),(x-2,y-4),(x+3,y-5),(x+6,y+1)],fill='#6d8983');d.line((x-1,y-4,x+3,y-3),fill='#99aca1')
-im.save(A/'coastal-map.png')
-im.resize((1152,640),Image.Resampling.NEAREST).save(A/'references/coastal-map-preview.png')
-# Terrain is derived from the rendered geography, then explicitly marked for tactical rules.
-rows=[]
+def spr(cells,x,y,w,h,sh=True):
+ t=raw.crop((cells[0]*16,cells[1]*16,(cells[0]+w)*16,(cells[1]+h)*16))
+ if sh:
+  sh_=Image.new('RGBA',(t.width+14,t.height+12),(0,0,0,0));sd=ImageDraw.Draw(sh_)
+  sd.ellipse((4,t.height-4,t.width+8,t.height+5),fill=(30,50,36,58));im.paste(sh_,(int(x)-7,int(y)-3),sh_)
+ im.paste(t,(int(x),int(y)),t)
+
+# ---- tree wall (terrain '#') ----
 for y in range(10):
- row=[]
- for x in range(18):row.append('.' if land.getpixel((x*32+16,y*32+16)) else 'w')
- rows.append(row)
-for x,y in [(8,0),(9,0),(7,1),(8,1),(9,1),(8,2),(8,4),(8,5),(9,4),(9,5),(8,6),(11,7),(12,7),(11,8),(12,8),(16,7),(17,7),(16,8),(8,9),(10,9)]:
- if rows[y][x]!='w':rows[y][x]='f'
-for y in range(4):
- for x in range(13,18):rows[y][x]='#' if x in (13,17) or y in (0,3) else 'C'
-rows[3][15]='K';rows[1][15]='#'
-# Safe staging area and the tutorial's first route.
-for x,y in [(6,7),(5,7),(7,8),(6,8),(7,7),(6,6),(9,7),(10,7),(12,5),(15,5),(15,4)]:
- rows[y][x]='.'
-terrain=[''.join(r) for r in rows]
-(A/'terrain.json').write_text(json.dumps(terrain))
-print('Map:', '\n'.join(terrain))
+ for x in range(18):
+  if terrain[y][x]!='#': continue
+  cx=x*C+16;cy=y*C+20
+  r=random.random()
+  if r<.40: spr((4,0),cx-8,cy-22,1,2)
+  elif r<.60: spr((3,0),cx-8,cy-22,1,2)
+  elif r<.90: spr((6,0),cx-22,cy-28,3,3)
+  else: spr((4,1),cx-8,cy-24,1,2)
+  if random.random()<.34: spr((5,1),cx-11,cy+3,2,1,sh=False)
+  if random.random()<.2: spr((4,0),cx+8,cy-12,1,2,sh=False)
+# ---- scrub (terrain 'f') ----
+for y in range(10):
+ for x in range(18):
+  if terrain[y][x]!='f': continue
+  cx=x*C+16;cy=y*C+18
+  r=random.random()
+  if r<.45:           # low shrub cluster
+   spr((5,1),cx-12,cy-4,2,1,sh=False);spr((5,1),cx+2,cy+4,2,1,sh=False)
+   spr((5,1),cx-5,cy+10,2,1,sh=False)
+  elif r<.7:          # lone fir for eye-breaks
+   spr((4,0),cx-8,cy-22,1,2)
+  elif r<.9:          # leafy bush with shadow
+   spr((6,0),cx-14,cy-20,2,2)
+  else:
+   spr((3,0),cx-8,cy-22,1,2)
+# ---- meadow dressing on open cells ----
+open_cells=[(x,y) for y in range(10) for x in range(18) if terrain[y][x]=='.']
+# keep the tutorial lane (rows 6-8, x 3-10) and the camp clear of clutter
+busy=lambda c: (3<=c[0]<=10 and 6<=c[1]<=8) or (9<=c[0]<=13 and 1<=c[1]<=5)
+cand=[c for c in open_cells if not busy(c)]
+for (x,y) in random.sample(cand, min(11,len(cand))):
+ spr((5,1),x*C+3,y*C+14,2,1,sh=False)
+for (x,y) in random.sample(cand, min(11,len(cand))):
+ spr((2,0),x*C+9,y*C+9,1,1,sh=False)
+for (x,y) in [(14,2),(3,6),(15,5),(2,3),(13,8)]:
+ spr((5,2),x*C+9,y*C+11,1,1,sh=False)
+for (x,y) in [(6,5),(12,7),(3,4),(15,7)]:
+ spr((7,3),x*C+9,y*C+13,1,1,sh=False)
 
+# ---- CC0 camp props from the user's 2d-assets collection ----
+def prop(name,h):
+ p=A/'props'/name
+ if not p.exists(): return None
+ src=Image.open(p).convert('RGBA');r=h/src.height
+ src=src.resize((max(1,int(src.width*r)),h),Image.Resampling.LANCZOS)
+ base=[c for n,c in raw.convert('RGB').getcolors(300000)]
+ out=Image.new('RGBA',src.size,(0,0,0,0))
+ for yy in range(src.height):
+  for xx in range(src.width):
+   r_,g_,b_,a_=src.getpixel((xx,yy))
+   if a_<40: continue
+   best=min(base,key=lambda p:(p[0]-r_)**2+(p[1]-g_)**2+(p[2]-b_)**2)
+   out.putpixel((xx,yy),(*best,a_))
+ return out
+def stamp(s_,px,py):
+ if not s_: return
+ sh_=Image.new('RGBA',(s_.width+18,s_.height+14),(0,0,0,0));sd=ImageDraw.Draw(sh_)
+ sd.ellipse((7,s_.height-2,s_.width+10,s_.height+10),fill=(30,48,34,72));im.paste(sh_,(int(px)-9,int(py)-4),sh_)
+ im.paste(s_,(int(px),int(py)),s_)
+stamp(prop('bandit-tent.png',50),int(8.55*C),int(1.42*C))
+stamp(prop('bandit-tent-blue.png',44),int(11.55*C),int(1.6*C))
+stamp(prop('bandit-wagon.png',42),int(6.75*C),int(3.4*C))
+stamp(prop('bandit-barrel.png',19),int(12.85*C),int(4.1*C))
+stamp(prop('bandit-barrel.png',17),int(7.15*C),int(4.75*C))
+# campfire
+cfx,cfy=int(10.1*C),int(4.5*C)
+d.ellipse((cfx-12,cfy-6,cfx+12,cfy+6),fill=(104,94,74))
+for a in range(9):
+ ang=a/9*math.tau+0.2
+ d.ellipse((cfx+math.cos(ang)*12-2,cfy+math.sin(ang)*6-2,cfx+math.cos(ang)*12+2,cfy+math.sin(ang)*6+2),fill=(182,172,140))
+d.rectangle((cfx-6,cfy-2,cfx+6,cfy+1),fill=(96,72,52))
+d.rectangle((cfx-5,cfy-3,cfx+5,cfy-2),fill=(132,98,66))
+d.polygon([(cfx-4,cfy-3),(cfx,cfy-14),(cfx+4,cfy-3)],fill=(196,126,54))
+d.polygon([(cfx-2,cfy-4),(cfx,cfy-9),(cfx+2,cfy-4)],fill=(236,196,108))
+im.save(A/'plains-map.png')
+im.resize((1152,640),Image.Resampling.NEAREST).save(A/'references/plains-map-preview.png')
+(A/'terrain.json').write_text(json.dumps(terrain))
+print('Map:','\n'.join(terrain))
 # Original, vector-illustrated character busts: no external character artwork.
 characters={
  'aren':dict(hair='#aea998',hairlight='#d4c9ae',skin='#ddba96',shadow='#b48872',cloak='#374f60',coat='#849297',accent='#d4b26b',eyes='#5a694f',style='short'),
