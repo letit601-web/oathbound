@@ -46,6 +46,10 @@ const rules = await page.evaluate(() => {
     bosses: s.units.filter(u => u.boss).map(u => u.id),
     levels: s.units.filter(u => u.team === 'p' && !u.npc).map(u => ({ id: u.id, level: u.level, exp: u.exp })),
     partyCards: [...document.querySelectorAll('[data-ally]')].map(n => n.dataset.ally),
+    partyCounter: document.getElementById('partyCount')?.innerText.replace(/\s+/g, ' ').trim(),
+    readyCounter: document.getElementById('readyCount')?.innerText.trim(),
+    turnHint: document.getElementById('turnHint')?.innerText.trim(),
+    supportBadge: !!document.querySelector('.party-support'),
     expBarVisible: !!document.querySelector('.unit-health .exp-row'),
     levelBannerPresent: !!document.getElementById('levelBanner')
   };
@@ -53,14 +57,16 @@ const rules = await page.evaluate(() => {
 ok('range: elite archer shoots 2 spaces', JSON.stringify(rules.archerRange) === '[2,2]', JSON.stringify(rules.archerRange));
 ok('range: elite infantry fights at 1 space', JSON.stringify(rules.infantryRange) === '[1,1]', JSON.stringify(rules.infantryRange));
 ok('boss: twin bosses await in the castle (Zhang Bao, Zhang Liang)', JSON.stringify(rules.bosses.sort()) === '["bao","liang"]', JSON.stringify(rules.bosses));
-ok('exp: all five deployed commanders start with 0 EXP', rules.levels.length === 5 && rules.levels.every(u => u.level >= 1 && u.exp === 0), JSON.stringify(rules.levels));
-ok('party: five commandable cards (Liu Bei, Guan Yu, Zhang Fei, Lu Zhi, Gongsun Zan)', JSON.stringify(rules.partyCards) === '["liubei","guanyu","zhangfei","luzhi","gongsun"]', JSON.stringify(rules.partyCards));
+ok('exp: four commandable commanders start with 0 EXP', rules.levels.length === 4 && rules.levels.every(u => u.level >= 1 && u.exp === 0), JSON.stringify(rules.levels));
+ok('party: four commandable cards (Liu Bei, Guan Yu, Zhang Fei, Lu Zhi)', JSON.stringify(rules.partyCards) === '["liubei","guanyu","zhangfei","luzhi"]', JSON.stringify(rules.partyCards));
+ok('party: counter reads 4 / 4 with an auto-support badge', /^4 \/ 4/.test(rules.partyCounter) && rules.supportBadge, JSON.stringify(rules.partyCounter));
+ok('party: ready counter and hint only count the four commands', rules.readyCounter.startsWith('4명') && rules.turnHint.includes('4명'), JSON.stringify({ ready: rules.readyCounter, hint: rules.turnHint }));
 ok('exp: EXP bar renders in the unit panel and the level banner exists', rules.expBarVisible && rules.levelBannerPresent);
 
 // 2. every spawn sits on walkable terrain
 const units = await page.evaluate(() => Oathbound.getState().units.map(u => ({ id: u.id, x: u.x, y: u.y, team: u.team, npc: !!u.npc })));
-ok('units: 5 allied commanders + 7 Yellow Turbans', units.length === 12, units.map(u => u.id).join(','));
-ok('units: no NPC allies — all five commanders are player-controlled', units.filter(u => u.npc).length === 0 && units.filter(u => u.team === 'p').length === 5, JSON.stringify(units.map(u => [u.id, u.npc])));
+ok('units: 4 commanders + 1 auto support + 7 Yellow Turbans', units.length === 12, units.map(u => u.id).join(','));
+ok('units: only Gongsun Zan is auto (NPC)', units.filter(u => u.npc).map(u => u.id).join(',') === 'gongsun' && units.filter(u => u.team === 'p').length === 5, JSON.stringify(units.map(u => [u.id, u.npc])));
 ok('units: the Yellow Turban host includes 장각·장보·장량·파재 and the elite unit',
   ['jiao', 'bao', 'liang', 'bozai', 'elite1', 'elite2', 'elite3'].every(id => units.some(u => u.id === id)), units.filter(u => u.team === 'e').map(u => u.id).join(','));
 ok('units: no spawn on the tree wall (#)', units.every(u => boot.map[u.y][u.x] !== '#'), units.filter(u => boot.map[u.y][u.x] === '#').map(u => u.id).join(',') || 'none');
@@ -72,6 +78,8 @@ const cavalryReach = await page.evaluate(() => Oathbound.reachOf('guanyu'));
 ok('pathing: cavalry cannot cross the moat', !cavalryReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === 'w'; }), `${cavalryReach.length} reachable cells`);
 const luOrder = await page.evaluate(() => { Oathbound.select('luzhi'); return Oathbound.getState().selected; });
 ok('party: Lu Zhi can be selected and ordered', luOrder === 'luzhi', JSON.stringify(luOrder));
+const gsOrder = await page.evaluate(() => { const before = Oathbound.getState().selected; Oathbound.select('gongsun'); return Oathbound.getState().selected; });
+ok('party: Gongsun Zan is auto and cannot be ordered', gsOrder !== 'gongsun');
 const wallReach = await page.evaluate(() => {
   const map = Oathbound.terrain, walls = [];
   map.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'D') walls.push(`${x},${y}`); }));
@@ -109,6 +117,25 @@ if (attackBtn) {
   ok('exp: attacking grants EXP (hit or KO reward)', after.aren.exp > 0 || after.aren.level > 1, `Lv.${after.aren.level} EXP ${after.aren.exp}`);
 }
 
+// 4b. boss burst: three brothers surrounding a boss should clear it within two turns
+const bossBurst = await page.evaluate(() => {
+  const s = Oathbound.getState(), g = id => s.units.find(u => u.id === id);
+  const damage = (a, d) => Math.max(0, a.atk - (d.def + 1)); // 성 안 광장 방어 +1
+  const trio = ['liubei', 'guanyu', 'zhangfei'];
+  const out = {};
+  for (const id of ['bao', 'liang']) {
+    const boss = g(id);
+    const perTurn = trio.reduce((sum, aid) => {
+      const a = g(aid), one = damage(a, boss);
+      return sum + (a.spd >= boss.spd + 4 ? one * 2 : one);
+    }, 0);
+    out[id] = { hp: boss.hp, perTurn, turns: Math.ceil(boss.hp / perTurn) };
+  }
+  return out;
+});
+ok('balance: a surrounded boss falls within two turns', Object.values(bossBurst).every(b => b.turns <= 2), JSON.stringify(bossBurst));
+ok('balance: the brothers hit hard enough to matter', bossBurst.bao.perTurn >= 40, JSON.stringify(bossBurst));
+
 // 5. enemy phase (wait for any pending auto turn transition before clicking)
 await page.waitForFunction("!Oathbound.getState().busy && Oathbound.getState().phase === 'p'", { timeout: 10000 }).catch(() => {});
 await page.evaluate(() => document.getElementById('endTurn').click());
@@ -118,14 +145,20 @@ ok('turn: enemy phase resolves and returns control on turn 2', turn === 2, `turn
 
 // 6. save + reload
 await wait(400);
-const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_sanguo_v3'); return raw ? JSON.parse(raw) : null; });
-ok('save: sanguo save slot written', !!saved && saved.version === 6, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
+const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_sanguo_v4'); return raw ? JSON.parse(raw) : null; });
+ok('save: sanguo save slot written', !!saved && saved.version === 7, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
 ok('save: save file carries level and EXP', !!saved && saved.units.every(u => Number.isFinite(u.level) && Number.isFinite(u.exp)));
 await page.reload({ waitUntil: 'networkidle0' });
 await wait(700);
 const restored = await page.evaluate(() => ({ turn: Oathbound.getState().turn, aren: Oathbound.getState().units.find(u => u.id === 'liubei') }));
 ok('save: state restored after reload', restored.turn === 2 && restored.aren.x === 7 && restored.aren.y === 7, JSON.stringify({ turn: restored.turn, aren: [restored.aren.x, restored.aren.y] }));
 ok('save: level and EXP persist across reload', restored.aren.level >= 1 && Number.isFinite(restored.aren.exp), `Lv.${restored.aren.level} EXP ${restored.aren.exp}`);
+const restoredParty = await page.evaluate(() => ({
+  counter: document.getElementById('partyCount')?.innerText.replace(/\s+/g, ' ').trim(),
+  cards: [...document.querySelectorAll('[data-ally]')].length,
+  npc: Oathbound.getState().units.filter(u => u.npc).map(u => u.id)
+}));
+ok('save: auto-support role survives reload (Gongsun Zan stays NPC)', JSON.stringify(restoredParty.npc) === '["gongsun"]' && /^4 \/ 4/.test(restoredParty.counter) && restoredParty.cards === 4, JSON.stringify(restoredParty));
 
 // 7. modals
 const panels = ['guide', 'formation', 'codex', 'story', 'settings', 'credits', 'log'];

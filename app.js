@@ -34,38 +34,42 @@
   const xpGain = (kind = 'hit') => kind === 'boss' ? BASE_EXP + BOSS_BONUS : kind === 'ko' ? BASE_EXP + KO_BONUS : BASE_EXP;
   const ALL_UNITS = [
     // 아군 (출격 3명)
-    U('liubei', '유비', 'LIU BEI', '인의 검병', 'sword', 27, 9, 4, 7, 5, [1, 1], 3, 7, { lord: true, portrait: 'liubei', shortRole: '검병', level: 3, bio: '도원결의의 맏형. 검 한 자루로 형제와 백성의 길을 연다.' }),
-    U('guanyu', '관우', 'GUAN YU', '의절의 기병', 'horse', 26, 10, 5, 8, 5, [1, 1], 2, 8, { portrait: 'guanyu', mounted: true, shortRole: '기병', level: 3, bio: '청룡언월도를 든 기병. 긴 수염과 붉은 얼굴로 적진을 가른다.' }),
-    U('zhangfei', '장비', 'ZHANG FEI', '맹렬한 창병', 'skill', 32, 11, 3, 5, 4, [1, 1], 4, 8, { portrait: 'zhangfei', shortRole: '창병', level: 3, bio: '장팔사모를 휘두르는 맹장. 성난 고함 한 번에 적의 진형이 무너진다.' }),
+    U('liubei', '유비', 'LIU BEI', '인의 검병', 'sword', 30, 15, 5, 8, 5, [1, 1], 3, 7, { lord: true, portrait: 'liubei', shortRole: '검병', level: 3, bio: '도원결의의 맏형. 검 한 자루로 형제와 백성의 길을 연다.' }),
+    U('guanyu', '관우', 'GUAN YU', '의절의 기병', 'horse', 29, 16, 6, 9, 5, [1, 1], 2, 8, { portrait: 'guanyu', mounted: true, shortRole: '기병', level: 3, bio: '청룡언월도를 든 기병. 긴 수염과 붉은 얼굴로 적진을 가른다.' }),
+    U('zhangfei', '장비', 'ZHANG FEI', '맹렬한 창병', 'skill', 36, 18, 4, 5, 4, [1, 1], 4, 8, { portrait: 'zhangfei', shortRole: '창병', level: 3, bio: '장팔사모를 휘두르는 맹장. 성난 고함 한 번에 적의 진형이 무너진다.' }),
     // 아군 지원 (NPC)
-    U('luzhi', '노식', 'LU ZHI', '학식의 힐러', 'heart', 20, 4, 3, 6, 4, [1, 1], 2, 6, { portrait: 'luzhi', support: true, heal: 10, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노련한 지휘관. 황건적 토벌군의 후방에서 부상병을 돌본다.' }),
-    U('gongsun', '공손찬', 'GONGSUN ZAN', '백마의 기병', 'horse', 28, 9, 4, 9, 6, [1, 1], 4, 6, { portrait: 'gongsun', support: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 이끄는 유주 최강의 기병. 노식의 휘하로 광종성에 합류했다.' }),
+    U('luzhi', '노식', 'LU ZHI', '학식의 힐러', 'heart', 22, 6, 4, 6, 4, [1, 1], 2, 6, { portrait: 'luzhi', support: true, heal: 12, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노련한 지휘관. 황건적 토벌군의 후방에서 부상병을 돌본다.' }),
+    U('gongsun', '공손찬', 'GONGSUN ZAN', '백마의 기병 · 자동', 'horse', 30, 14, 5, 10, 6, [1, 1], 4, 6, { portrait: 'gongsun', npc: true, support: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 이끄는 유주 최강의 기병. 노식의 휘하로 광종성에 합류했다.' }),
     // 황건적 본대
-    U('jiao', '장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 34, 10, 5, 7, 4, [1, 2], 15, 4, { team: 'e', portrait: 'jiao', magic: true, level: 8, shortRole: '대현량사' }),
-    U('liang', '장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 32, 9, 6, 6, 0, [1, 2], 14, 6, { team: 'e', portrait: 'liang', boss: true, level: 7, shortRole: '인공장군' }),
-    U('bao', '장보', 'ZHANG BAO', '지공장군 · 광종성 수비장', 'crown', 30, 10, 6, 6, 0, [1, 1], 13, 5, { team: 'e', portrait: 'bao', boss: true, level: 7, shortRole: '지공장군' }),
-    U('bozai', '파재', 'BO CAI', '황건적 · 무리', 'shield', 24, 7, 5, 4, 3, [1, 1], 13, 3, { team: 'e', portrait: 'elite', level: 5, shortRole: '황건적 무리' }),
-    U('elite1', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 24, 8, 5, 5, 4, [1, 1], 11, 4, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
-    U('elite2', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'bow', 22, 8, 3, 6, 4, [2, 2], 9, 3, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
-    U('elite3', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 24, 8, 5, 5, 4, [1, 1], 8, 7, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' })
+    U('jiao', '장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 40, 11, 5, 7, 4, [1, 2], 15, 4, { team: 'e', portrait: 'jiao', magic: true, level: 8, shortRole: '대현량사' }),
+    U('liang', '장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 46, 12, 4, 5, 0, [1, 2], 14, 6, { team: 'e', portrait: 'liang', boss: true, level: 7, shortRole: '인공장군' }),
+    U('bao', '장보', 'ZHANG BAO', '지공장군 · 광종성 수비장', 'crown', 44, 13, 4, 5, 0, [1, 1], 13, 5, { team: 'e', portrait: 'bao', boss: true, level: 7, shortRole: '지공장군' }),
+    U('bozai', '파재', 'BO CAI', '황건적 · 무리', 'shield', 26, 10, 4, 4, 3, [1, 1], 13, 3, { team: 'e', portrait: 'elite', level: 5, shortRole: '황건적 무리' }),
+    U('elite1', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], 11, 4, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
+    U('elite2', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'bow', 18, 11, 3, 6, 4, [2, 2], 9, 3, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
+    U('elite3', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], 8, 7, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' })
   ];
-  // 광종성: 유비·관우·장비 + 노식·공손찬, 다섯 장수 모두 조작 가능. (예전 NPC 자동 행동 헬퍼는 미사용 상태로 남겨 둡니다.)
+  // 광종성: 유비·관우·장비·노식은 직접 조작하고, 공손찬은 아군 지원 NPC로 매 턴 자동 돌격합니다.
   const RESERVE_IDS = [];
   const INITIAL_UNITS = ALL_UNITS.filter(u => !RESERVE_IDS.includes(u.id));
-  // 5명 전원 명령 대상. (예전 아군 지원 NPC 자동 행동 함수는 남겨 두되 npc 유닛이 없으면 동작하지 않습니다.)
+  // 조작 가능한 4인. 공손찬(npc)은 별도 자동 행동(runNpcPhase)으로 움직입니다.
   const ALLY_IDS = INITIAL_UNITS.filter(u => u.team === 'p' && !u.npc).map(u => u.id);
-  const PARTY_IDS = ['liubei', 'guanyu', 'zhangfei', 'luzhi', 'gongsun'];   // 5인 출격 전원 조작 가능
+  const PARTY_IDS = ['liubei', 'guanyu', 'zhangfei', 'luzhi'];   // 조작 가능한 출격 장수 (공손찬은 자동 지원)
   const BOSS_IDS = ['bao', 'liang'];         // 둘 다 격파해야 승리
   const DEFEAT_IDS = ['liubei'];             // 유비 전투불능 시 패배
-  const SAVE_KEY = 'oathbound_sanguo_v3', SETTINGS_KEY = 'oathbound_settings_v3';
+  const SAVE_KEY = 'oathbound_sanguo_v4', SETTINGS_KEY = 'oathbound_settings_v3';
   const safeRead = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch { return fallback; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let settings = { sound: false, tips: true, motion: true, ...safeRead(SETTINGS_KEY, {}) };
   const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'liubei', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false, logs: [{ turn: 1, msg: '광종성 아래에 당도했습니다. 황건적 본대가 성문을 굳게 닫고 있습니다.' }] });
   let S = freshState();
   const saved = safeRead(SAVE_KEY, null);
-  if (saved && saved.version === 6 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && !['#','D'].includes(MAP[u.y][u.x])) && !saved.over) {
-    S.units = saved.units.map(u => ({ ...u, npc: false, level: Number.isFinite(u.level) ? u.level : 1, exp: Number.isFinite(u.exp) ? u.exp : 0, gains: u.gains || {} }));
+  if (saved && saved.version === 7 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && !['#','D'].includes(MAP[u.y][u.x])) && !saved.over) {
+    // npc·support 같은 역할 플래그는 정의(INITIAL_UNITS)를 항상 따른다. 세이브는 위치·HP·레벨만 이어받는다.
+    S.units = saved.units.map(u => {
+      const def = INITIAL_UNITS.find(d => d.id === u.id) || {};
+      return { ...u, npc: !!def.npc, support: !!def.support, level: Number.isFinite(u.level) ? u.level : 1, exp: Number.isFinite(u.exp) ? u.exp : 0, gains: u.gains || {} };
+    });
     S.turn = saved.turn || 1; S.logs = saved.logs || S.logs;
   }
   const canvas = $('tacticalOverlay'), ctx = canvas.getContext('2d'); ctx.scale(2, 2);
@@ -92,7 +96,7 @@
 
   function saveGame() {
     if (S.phase !== 'p' || S.busy) return;
-    safeWrite(SAVE_KEY, { version: 6, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
+    safeWrite(SAVE_KEY, { version: 7, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
   }
   function notify(message) {
     const t = $('toast'); t.querySelector('span').textContent = message; t.classList.add('visible');
@@ -227,9 +231,9 @@
       return `<button class="party-card${S.focused === id ? ' active' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' fallen' : ''}" data-ally="${id}" title="${u.name} 선택 (${index + 1})" aria-label="${u.name} 선택, ${u.shortRole}, HP ${u.hp}/${u.max}"><span class="party-card-number">0${index + 1}</span><span class="party-avatar"><img src="${portrait(u)}" ${fallbackArt(u)} alt=""></span><span class="party-card-copy"><span class="party-card-name">${u.name}${u.lord ? icon('crown') : ''}<em class="party-card-lv">Lv.${u.level}</em></span><span class="party-card-role">${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.shortRole}</span><span class="party-mini-hp"><span class="mini-bar"><i style="width:${u.hp / u.max * 100}%"></i></span>${u.hp}<span style="opacity:.45">/${u.max}</span></span></span></button>`;
     }).join('');
     const ready = allyFighters().filter(u => !u.done).length;
-    $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS.length}</i>${npcAllies().length ? `<em class="party-support">+지원 ${npcAllies().length}</em>` : ''}`;
+    $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS.length}</i>${npcAllies().length ? `<em class="party-support">+자동 지원 ${npcAllies().length}</em>` : ''}`;
     $('readyCount').textContent = `${ready}명 행동 가능`;
-    $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '황건적이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 아군이 ${ready}명 있습니다.` : '다섯 장수가 모두 행동을 마쳤습니다.'}`;
+    $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '황건적이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 아군이 ${ready}명 있습니다.` : '모든 장수가 행동을 마쳤습니다.'}`;
   }
   function stat(a, d) {
     const terrain = terrainAt(d.x, d.y), armor = d.def + terrain.def;
@@ -409,7 +413,7 @@
   }
   function selectUnit(id, announce = false) {
     const u = getUnit(id); if (!u || S.busy) return;
-    if (u.npc) { S.focused = id; notify(`${u.name}은(는) 아군 지원 부대로 참전합니다.`); renderInspector(); return; }
+    if (u.npc) { S.focused = id; notify(`${u.name}은(는) 자동 지원 부대로, 매 턴 스스로 돌격합니다.`); renderInspector(); return; }
     if (S.phase !== 'p') { notify('적군 페이즈가 끝날 때까지 기다려 주세요.'); return; }
     if (S.origin && S.selected !== id) undoMovement();
     S.focused = id; S.target = null; S.path = []; S.threatFocus = null;
@@ -474,11 +478,11 @@
     log(`${u.name}, 행동을 마쳤습니다.`); renderAll(); saveGame();
     autoEndTurn();
   }
-  // 다섯 장수가 모두 행동을 마치면 잠시 뒤 자동으로 턴을 종료합니다(수동 턴 종료도 그대로 가능).
+  // 조작 가능한 네 장수가 모두 행동을 마치면 잠시 뒤 자동으로 턴을 종료합니다(수동 턴 종료도 그대로 가능).
   function autoEndTurn() {
     const ready = () => !S.over && S.phase === 'p' && !S.busy && allyFighters().length > 0 && allyFighters().every(a => a.done);
     if (!ready()) return;
-    notify('다섯 장수가 모두 행동을 마쳤습니다. 잠시 뒤 자동으로 턴을 종료합니다.');
+    notify('모든 장수가 행동을 마쳤습니다. 공손찬이 돌격한 뒤 턴이 넘어갑니다.');
     setTimeout(() => { if (ready()) endTurn(); }, 900);
   }
   function floatEffect(u, text, type = '') {
@@ -563,11 +567,12 @@
       S.focused = u.id; renderInspector(); await walk(u, pathTo(reach, target[0], target[1]));
       return;
     }
+    // 공손찬(기병)은 사거리 안의 가장 약한 적을 노려 돌격합니다.
     const reach = reachable(u), options = stops(u, reach); let best = null;
     for (const [x, y] of options) {
       for (const t of enemies()) {
         if (!inRange(u, Math.abs(x - t.x) + Math.abs(y - t.y))) continue;
-        const stats = stat(u, t), score = Math.min(stats.damage, t.hp) * stats.hit / 100 + (stats.damage >= t.hp ? 40 : 0) - reach.costs.get(keyOf(x, y)) * .1;
+        const stats = stat(u, t), score = Math.min(stats.damage, t.hp) * stats.hit / 100 + (stats.damage >= t.hp ? 40 : 0) + (t.boss ? 12 : 0) - reach.costs.get(keyOf(x, y)) * .1;
         if (!best || score > best.score) best = { x, y, target: t, score };
       }
     }
@@ -625,7 +630,7 @@
     for (const e of enemies()) { await enemyAction(e); if (checkEnd()) { S.busy = false; renderTurn(); return; } await delay(180); }
     S.turn++; S.phase = 'p'; S.units.forEach(u => u.done = false); S.focused = getUnit('liubei').hp > 0 ? 'liubei' : allyFighters()[0]?.id;
     log(`턴 ${S.turn}, 의병의 페이즈가 시작됩니다.`); renderAll(); await showPhase();
-    if (npcAllies().length) notify('아군 지원 부대가 대열을 정비합니다.');
+    if (npcAllies().length) notify('공손찬이 백마를 몰아 자동으로 돌격합니다.');
     await runNpcPhase();
     S.busy = false; renderAll(); saveGame();
   }
@@ -663,11 +668,11 @@
   function openPanel(name) {
     if (name === 'battle') { closeModal(); $('mapStage').focus({ preventScroll: true }); return; }
     if (name === 'guide') {
-      showModal('성문을 여는 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">광종성은 해자와 성벽으로 둘러싸인 황건적 본거지입니다. 다섯 장수를 이끌고 성문을 열어 쌍두목 장보·장량을 꺾으세요.</p><div class="guide-grid">${[['grass','평야 · 진군로','이동력 1 소모. 서쪽 들판에서 대형을 갖추고 성문을 향해 진격하세요.'],['tree','갈대밭 · 엄폐','이동력 2 소모, 회피 +15%. 궁병의 사격을 피해 갈대에 몸을 숨기세요.'],['link','해자 · 기병 통행 불가','이동력 3 소모, 방어 -1. 기병(관우·공손찬)은 해자를 건널 수 없습니다.'],['castle','성벽과 성문','성벽(D)은 어떤 방법으로도 통과 불가. 서쪽 성문(g)으로만 성 안에 들어갈 수 있습니다.'],['flag','성 안 광장 · 쌍두목','방어 +1, 회피 +10%. 장보와 장량이 모두 쓰러져야 승리합니다.'],['plus','경험치 · 공적의 기록','공격 1회당 10 EXP, 적 처치 시 +18, 두목 격파 시 +50. 100 EXP마다 레벨업합니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 → 행동 완료</strong><br>장수를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆 메뉴에서 공격·아이템·대기를 고르세요. 지도는 드래그로 움직이고, 우클릭이나 Esc로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 치명타 피해는 3배입니다.<br>노식(힐러)과 공손찬(기병)도 직접 조작할 수 있는 출격 장수입니다. 노식은 2칸 안의 부상자를 회복하고, 공손찬은 빠른 이동력으로 성문을 돌파하세요.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>장수 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      showModal('성문을 여는 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">광종성은 해자와 성벽으로 둘러싸인 황건적 본거지입니다. 네 장수를 이끌고 성문을 열어 쌍두목 장보·장량을 꺾으세요. 공손찬은 자동으로 돌격합니다.</p><div class="guide-grid">${[['grass','평야 · 진군로','이동력 1 소모. 서쪽 들판에서 대형을 갖추고 성문을 향해 진격하세요.'],['tree','갈대밭 · 엄폐','이동력 2 소모, 회피 +15%. 궁병의 사격을 피해 갈대에 몸을 숨기세요.'],['link','해자 · 기병 통행 불가','이동력 3 소모, 방어 -1. 기병(관우·공손찬)은 해자를 건널 수 없습니다.'],['castle','성벽과 성문','성벽(D)은 어떤 방법으로도 통과 불가. 서쪽 성문(g)으로만 성 안에 들어갈 수 있습니다.'],['flag','성 안 광장 · 쌍두목','방어 +1, 회피 +10%. 장보와 장량이 모두 쓰러져야 승리합니다.'],['plus','경험치 · 공적의 기록','공격 1회당 10 EXP, 적 처치 시 +18, 두목 격파 시 +50. 100 EXP마다 레벨업합니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 → 행동 완료</strong><br>장수를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆 메뉴에서 공격·아이템·대기를 고르세요. 지도는 드래그로 움직이고, 우클릭이나 Esc로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 치명타 피해는 3배입니다.<br>노식(힐러)과 공손찬(기병)도 직접 조작할 수 있는 출격 장수입니다. 노식은 2칸 안의 부상자를 회복하고, 공손찬은 빠른 이동력으로 성문을 돌파하세요.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>장수 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'formation') {
-      showModal('광종성 공략 · 출격 편성', 'GUANGZONG · 5 COMMANDERS', `<p class="modal-intro">유비(검병)·관우(기병)·장비(창병) 세 형제와 노식(힐러)·공손찬(기병)이 함께 출격합니다. <b>다섯 장수 모두 직접 명령할 수 있습니다.</b></p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
+      showModal('광종성 공략 · 출격 편성', 'GUANGZONG · 4 COMMANDERS + AUTO SUPPORT', `<p class="modal-intro">유비(검병)·관우(기병)·장비(창병)·노식(힐러)을 직접 조작합니다. <b>공손찬(기병)은 자동 지원</b>으로, 매 턴 가장 약한 적을 향해 백마를 몰아 돌격합니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
     } else if (name === 'codex') {
-      showModal('광종성 · 장수 도감', `HERO ARCHIVE · 05 / 05`, `<p class="modal-intro">다섯 출격 장수의 카드를 눌러 자세히 살펴보세요.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
+      showModal('광종성 · 장수 도감', `HERO ARCHIVE · 05 / 05`, `<p class="modal-intro">출격 장수 다섯 명의 카드를 눌러 자세히 살펴보세요. <b>공손찬은 자동 지원</b>입니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
     } else if (name === 'story') {
       showModal('제2장 · 광종성 공략', 'THE CHRONICLES · CHAPTER 02', `<div class="story-quote">성문 하나를 열면,<br>황건의 본대가 무너진다.</div><div class="story-section"><h3>광종성, 황건적 본대</h3><p>탁군에서 정원지를 꺾은 의병은 노식의 지휘 아래 광종성으로 향합니다. 성벽 안에는 황건적 본대가 웅크리고 있고, 성문 앞에는 깊은 해자가 놓여 있습니다.</p><p>대현량사 장각과 두 동생 장량·장보가 성을 지키고, 파재와 황건적 정예부대가 성문을 메웁니다. 노식의 치유와 공손찬의 백마 기병이 뒤를 받치니, 이제 성문을 열 시간입니다.</p></div><div class="credits-note"><strong>제2장 임무</strong> · 쌍두목 장보·장량 격파<br>아군 3명 출격 · 노식·공손찬 지원 · 해자는 기병 통행 불가</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'settings') {
