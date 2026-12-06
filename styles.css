@@ -84,3 +84,23 @@
 @media(max-width:1250px){.unit-token{--token-size:46px}}
 @media(max-width:1000px){.unit-token{--token-size:40px}}
 @media(max-width:760px){.unit-token{--token-size:28px}}
+/* ---------- 경험치 · 레벨업 ---------- */
+.unit-health .exp-row{display:flex;align-items:center;gap:7px;margin-top:5px;font-size:8px;letter-spacing:.8px;color:#8fa48a}
+.exp-row .exp-label{font-family:var(--serif);font-size:8px;letter-spacing:1.2px;color:#b9ad86}
+.exp-row .exp-bar{flex:1;height:2px;background:#122019;border-radius:1px;overflow:hidden}
+.exp-row .exp-bar>i{display:block;height:100%;background:linear-gradient(90deg,#8c8248,#e2cd8c);transition:width .35s}
+.exp-row .exp-value{font-family:var(--serif);font-size:9px;color:#cdbf95;min-width:16px;text-align:right}
+.party-card-lv{font-family:var(--serif);font-style:normal;font-size:9px;letter-spacing:.4px;color:#b8ae8b;margin-left:auto;opacity:.85}
+.exp-number{position:absolute;transform:translate(-50%,-100%);font-family:var(--serif);font-size:13px;font-weight:600;letter-spacing:.6px;color:#ecd79b;text-shadow:0 1px 3px #182a1c,0 0 6px #2b3d24;animation:exp-float 1.15s forwards;white-space:nowrap;pointer-events:none}
+@keyframes exp-float{0%{opacity:0;margin-top:6px}18%{opacity:1}100%{opacity:0;margin-top:-26px}}
+.level-banner{position:absolute;left:50%;top:13%;transform:translate(-50%,-8px);z-index:9;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;background:linear-gradient(150deg,#20302aee,#152420f2);border:1px solid #cbb87799;border-radius:3px;padding:9px 16px 10px;min-width:214px;box-shadow:0 10px 34px #0a1512b3}
+.level-banner.visible{opacity:1;transform:translate(-50%,0)}
+.level-banner-top{display:flex;align-items:baseline;gap:8px;border-bottom:1px solid #6f66421f;padding-bottom:6px}
+.level-banner-top>span{font-size:7px;letter-spacing:2.2px;color:#c9b57f}
+.level-banner-top>em{font-family:'Noto Serif KR',serif;font-style:normal;font-size:12px;color:#f0e7cf}
+.level-banner-top>b{font-family:var(--serif);font-size:12px;color:#e6d29a;margin-left:auto}
+.level-banner-stats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:7px;font-size:9px;color:#a8b79a}
+.level-banner-stats span{display:inline-flex;gap:4px;align-items:baseline}
+.level-banner-stats b{font-family:var(--serif);font-size:12px;color:#ecd48f}
+@media(max-width:760px){.level-banner{top:9%;min-width:180px;padding:7px 12px 8px}.level-banner-top>em{font-size:11px}.level-banner-stats{font-size:8px;gap:3px 9px}}
+@media(max-height:850px){.unit-health .exp-row{margin-top:3px}}

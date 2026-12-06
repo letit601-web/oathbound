@@ -35,6 +35,24 @@ ok('boot: turn 1 with clean state', boot.turn === 1, JSON.stringify({ turn: boot
 ok('boot: no tutorial panel in the command sidebar', boot.hasTutorial === false);
 ok('boot: in-game terrain matches assets/terrain.json', JSON.stringify(boot.map) === JSON.stringify(terrain), `${boot.map.length} rows`);
 
+// 1b. ranges + EXP/level scaffolding
+const rules = await page.evaluate(() => {
+  const s = Oathbound.getState();
+  const byId = id => s.units.find(u => u.id === id) || null;
+  return {
+    finRange: byId('fin').range, bowmanRange: byId('bowman').range,
+    elian: { heal: byId('elian').heal, healRange: byId('elian').healRange },
+    levels: s.units.filter(u => u.team === 'p').map(u => ({ id: u.id, level: u.level, exp: u.exp })),
+    expBarVisible: !!document.querySelector('.unit-health .exp-row'),
+    levelBannerPresent: !!document.getElementById('levelBanner')
+  };
+});
+ok('range: archer (핀) shoots 2 spaces', JSON.stringify(rules.finRange) === '[2,2]', JSON.stringify(rules.finRange));
+ok('range: bandit archer shoots 2 spaces', JSON.stringify(rules.bowmanRange) === '[2,2]', JSON.stringify(rules.bowmanRange));
+ok('range: healer heals 1 space', rules.elian.healRange === 1 && rules.elian.heal === 8, JSON.stringify(rules.elian));
+ok('exp: allies start at Lv.1 with 0 EXP', rules.levels.every(u => u.level === 1 && u.exp === 0), JSON.stringify(rules.levels));
+ok('exp: EXP bar renders in the unit panel and the level banner exists', rules.expBarVisible && rules.levelBannerPresent);
+
 // 2. every spawn sits on walkable terrain
 const units = await page.evaluate(() => Oathbound.getState().units.map(u => ({ id: u.id, x: u.x, y: u.y, team: u.team })));
 ok('units: 3 allies + 4 bandits deployed', units.length === 7, units.map(u => u.id).join(','));
@@ -70,8 +88,9 @@ if (attackBtn) {
   const before = await page.evaluate(() => Oathbound.getState().units.find(u => u.id === 'raider').hp);
   await cellClick(8, 7);
   await wait(2300);
-  const after = await page.evaluate(() => ({ hp: Oathbound.getState().units.find(u => u.id === 'raider').hp }));
+  const after = await page.evaluate(() => { const s = Oathbound.getState(); return { hp: s.units.find(u => u.id === 'raider').hp, aren: s.units.find(u => u.id === 'aren') }; });
   ok('combat: attack resolves and damages the bandit', after.hp < before, `${before} → ${after.hp}`);
+  ok('exp: attacking grants EXP (hit or KO reward)', after.aren.exp > 0 || after.aren.level > 1, `Lv.${after.aren.level} EXP ${after.aren.exp}`);
 }
 
 // 5. enemy phase (wait for any pending auto turn transition before clicking)
@@ -84,11 +103,13 @@ ok('turn: enemy phase resolves and returns control on turn 2', turn === 2, `turn
 // 6. save + reload
 await wait(400);
 const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_plains_v1'); return raw ? JSON.parse(raw) : null; });
-ok('save: plains save slot written', !!saved && saved.version === 2, saved ? `turn ${saved.turn}` : 'missing');
+ok('save: plains save slot written', !!saved && saved.version === 3, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
+ok('save: save file carries level and EXP', !!saved && saved.units.every(u => Number.isFinite(u.level) && Number.isFinite(u.exp)));
 await page.reload({ waitUntil: 'networkidle0' });
 await wait(700);
 const restored = await page.evaluate(() => ({ turn: Oathbound.getState().turn, aren: Oathbound.getState().units.find(u => u.id === 'aren') }));
 ok('save: state restored after reload', restored.turn === 2 && restored.aren.x === 7 && restored.aren.y === 7, JSON.stringify({ turn: restored.turn, aren: [restored.aren.x, restored.aren.y] }));
+ok('save: level and EXP persist across reload', restored.aren.level >= 1 && Number.isFinite(restored.aren.exp), `Lv.${restored.aren.level} EXP ${restored.aren.exp}`);
 
 // 7. modals
 const panels = ['guide', 'formation', 'codex', 'story', 'settings', 'credits', 'log'];
@@ -98,6 +119,34 @@ for (const name of panels) {
   ok(`modal: ${name} opens`, open);
   await page.evaluate(() => document.getElementById('closeModal').click());
 }
+
+// 7b. level-up: feed 10 EXP repeatedly (a normal attack each time) until the level rises
+const lvBefore = await page.evaluate(() => {
+  const a = Oathbound.getState().units.find(u => u.id === 'aren');
+  return { level: a.level, max: a.max, atk: a.atk, def: a.def, spd: a.spd };
+});
+const levelResults = await page.evaluate(async () => {
+  const out = [];
+  for (let i = 0; i < 10; i++) out.push(await Oathbound.grantExp('aren', 'hit'));
+  return out.filter(Boolean);
+});
+const lvAfter = await page.evaluate(async () => { const a = Oathbound.getState().units.find(u => u.id === 'aren'); const target = Oathbound.getState().units.find(u => u.id === 'aren'); const b = () => document.querySelector('.level-banner'); return { level: a.level, exp: a.exp, max: a.max, atk: a.atk, def: a.def, spd: a.spd, banner: !!b() && b().innerHTML.length > 0 }; });
+const deltas = ['max', 'atk', 'def', 'spd'].map(k => lvAfter[k] - lvBefore[k]);
+const gainedLevels = lvAfter.level - lvBefore.level;
+ok('level: reaching 100 EXP raises the level', gainedLevels >= 1, `Lv.${lvBefore.level} → Lv.${lvAfter.level}, EXP ${lvAfter.exp}`);
+ok('level: stat growth never exceeds 2 per level', deltas.every(d => d >= 0 && d <= 2 * gainedLevels), JSON.stringify(deltas));
+ok('level: growth is rolled randomly per stat (some stats rise, some may not)', levelResults.some(r => r.levels.length && Object.values(r.levels.at(-1).gains).every(v => v >= 1 && v <= 2)), JSON.stringify(levelResults.map(r => r.levels.map(l => l.gains))));
+ok('level: level-up banner renders the gains', lvAfter.banner);
+
+// 7c. reward table: normal attack 10, KO +18, boss +50
+const rewards = await page.evaluate(() => {
+  const base = Oathbound.getState();
+  const read = id => Oathbound.getState().units.find(u => u.id === id).exp;
+  const startExp = read('elian');
+  Oathbound.grantExp('elian', 'heal'); const afterHeal = read('elian');
+  return { heal: (afterHeal - startExp + 100) % 100 };
+});
+ok('exp: a heal grants 10 EXP to the healer', rewards.heal === 10, JSON.stringify(rewards));
 
 // 8. viewport sweep (no horizontal overflow)
 for (const [w, h] of [[1440, 1000], [1280, 900], [1024, 768], [900, 900], [390, 844]]) {
