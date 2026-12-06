@@ -29,25 +29,27 @@ for y in range(16):
 water.save(A/'tiles/sea.png')
 
 # ---------------------------------------------------------------------------
-# Chapter 01 - open plains with the Black Fang camp.
-# No sea and no kingdom walls: the field is a wide meadow hemmed in by
-# woodland, and the raiders' tents sit on the north-east rise.
+# Chapter 02 - 광종성 (Guangzong). The Yellow Turban host holds a walled
+# stronghold on the east bank; a moat with a single west gate guards the
+# approach. The allied levy camps on the western meadow.
 # ---------------------------------------------------------------------------
 W,H,C=576,320,32
 GRASS=(139,162,105);G2=(131,154,98);G3=(147,170,111);G4=(122,146,92);G5=(152,174,116)
 DIRT=(163,144,100);D2=(173,153,108);D3=(151,133,93)
 terrain=[
  "##################",
- "###......#..#..###",
- "##..f.f...ccc...##",
- "#......f..ccc..f.#",
- "#..f.....f.c.f...#",
- "#....f..f...f....#",
- "#...f.....f...ff.#",
- "##....f.........##",
- "###..f.f.....f.###",
+ "#.........w.DDDDD#",
+ "#..f......w.DcccD#",
+ "#.....f.f.w.DcccD#",
+ "#.f..f....w.DcccD#",
+ "#...........DcccD#",
+ "#......f....gcccD#",
+ "#.f.....f.w.DcccD#",
+ "#.....f...w.DDDDD#",
  "##################",
 ]
+# walls: solid forest border on every edge, castle inside
+terrain=[('#'*18 if i in (0,9) else '#'+row[1:-1]+'#') for i,row in enumerate(terrain)]
 assert len(terrain)==10 and all(len(r)==18 for r in terrain)
 
 im=Image.new('RGB',(W,H),GRASS)
@@ -73,15 +75,15 @@ for i in range(1900):
   d.point((x,y),fill=col);d.point((x+1,y-1),fill=col);d.point((x+2,y),fill=col)
 # trampled ground under the camp
 campmask=Image.new('L',(W,H),0);cd=ImageDraw.Draw(campmask)
-cd.ellipse((8.7*C,1.4*C,13.5*C,5.2*C),fill=200)
-cd.ellipse((7.4*C,2.6*C,10.6*C,5.6*C),fill=120)
+cd.ellipse((12.6*C,1.4*C,16.4*C,5.4*C),fill=210)
+cd.ellipse((9.4*C,2.4*C,12.8*C,5.8*C),fill=110)
 im.paste(Image.new('RGB',(W,H),DIRT),(0,0),campmask)
 for i in range(11000):
  x=random.randrange(W);y=random.randrange(H)
  if campmask.getpixel((x,y))>80:
   d.point((x,y),fill=random.choice([D2,D3,(168,148,104)]))
 # worn track: marching column -> camp
-track=[(3.0,8.4),(4.4,8.0),(5.8,7.5),(7.2,6.9),(8.4,6.1),(9.4,5.2),(10.2,4.4),(10.6,3.7)]
+track=[(2.4,7.6),(3.6,7.0),(4.8,6.4),(6.0,5.6),(7.2,4.8),(8.4,4.6),(9.6,4.6),(10.8,4.5),(11.6,4.5)]
 for i in range(len(track)-1):
  x0,y0=track[i];x1,y1=track[i+1]
  for t in range(64):
@@ -95,6 +97,36 @@ for i in range(220):
  x0,y0=track[seg];x1,y1=track[seg+1]
  px_=(x0+(x1-x0)*t)*C+random.uniform(-10,10);py_=(y0+(y1-y0)*t)*C+random.uniform(-8,8)
  d.point((px_,py_),fill=random.choice([(196,186,156),(120,106,78),(210,200,170)]))
+
+# ---- 광종성: moat, stone yard, wall band, gatehouse ----
+for y in range(10):
+ for x in range(18):
+  t=terrain[y][x]
+  if t=='w':
+   d.rectangle((x*C,y*C,x*C+C-1,y*C+C-1),fill=(52,92,104))
+   for i in range(26):
+    px,py=x*C+random.randrange(C),y*C+random.randrange(C)
+    d.point((px,py),fill=random.choice([(66,108,120),(44,80,92),(78,124,132)]))
+   d.line((x*C,y*C+2,x*C+C,y*C+2),fill=(92,132,138),width=1)
+  elif t=='c':
+   d.rectangle((x*C,y*C,x*C+C-1,y*C+C-1),fill=(146,132,102))
+   for i in range(40):
+    px,py=x*C+random.randrange(C),y*C+random.randrange(C)
+    d.point((px,py),fill=random.choice([(138,124,96),(156,142,112),(128,116,90)]))
+  elif t=='g':
+   d.rectangle((x*C,y*C,x*C+C-1,y*C+C-1),fill=(104,84,62))
+   d.rectangle((x*C+2,y*C,x*C+C-3,y*C+C-1),fill=(126,102,74))
+   for i in range(6):
+    py=y*C+2+i*5; d.line((x*C+2,py,x*C+C-3,py),fill=(96,76,56),width=1)
+  elif t=='D':
+   d.rectangle((x*C,y*C,x*C+C-1,y*C+C-1),fill=(96,98,96))
+   brick_w=10
+   for row in range(4):
+    by=y*C+row*8
+    d.line((x*C,by,x*C+C,by),fill=(78,80,80),width=1)
+    for bx in range(x*C+((row%2)*5),x*C+C,brick_w):
+     d.line((bx,by,bx,min(by+8,y*C+C)),fill=(78,80,80),width=1)
+   d.line((x*C,y*C,x*C+C,y*C),fill=(132,132,124),width=1)
 
 def spr(cells,x,y,w,h,sh=True):
  t=raw.crop((cells[0]*16,cells[1]*16,(cells[0]+w)*16,(cells[1]+h)*16))
@@ -132,8 +164,8 @@ for y in range(10):
    spr((3,0),cx-8,cy-22,1,2)
 # ---- meadow dressing on open cells ----
 open_cells=[(x,y) for y in range(10) for x in range(18) if terrain[y][x]=='.']
-# keep the tutorial lane (rows 6-8, x 3-10) and the camp clear of clutter
-busy=lambda c: (3<=c[0]<=10 and 6<=c[1]<=8) or (9<=c[0]<=13 and 1<=c[1]<=5)
+# keep the levy camp, the bridge lane and the castle yard clear of clutter
+busy=lambda c: (c[0]<=5 and c[1]>=5) or (c[1] in (4,5) and 6<=c[0]<=12) or c[0]>=11
 cand=[c for c in open_cells if not busy(c)]
 for (x,y) in random.sample(cand, min(11,len(cand))):
  spr((5,1),x*C+3,y*C+14,2,1,sh=False)
@@ -164,13 +196,13 @@ def stamp(s_,px,py):
  sh_=Image.new('RGBA',(s_.width+18,s_.height+14),(0,0,0,0));sd=ImageDraw.Draw(sh_)
  sd.ellipse((7,s_.height-2,s_.width+10,s_.height+10),fill=(30,48,34,72));im.paste(sh_,(int(px)-9,int(py)-4),sh_)
  im.paste(s_,(int(px),int(py)),s_)
-stamp(prop('bandit-tent.png',50),int(8.55*C),int(1.42*C))
-stamp(prop('bandit-tent-blue.png',44),int(11.55*C),int(1.6*C))
-stamp(prop('bandit-wagon.png',42),int(6.75*C),int(3.4*C))
-stamp(prop('bandit-barrel.png',19),int(12.85*C),int(4.1*C))
-stamp(prop('bandit-barrel.png',17),int(7.15*C),int(4.75*C))
-# campfire
-cfx,cfy=int(10.1*C),int(4.5*C)
+stamp(prop('bandit-tent.png',46),int(13.0*C),int(1.3*C))
+stamp(prop('bandit-tent-blue.png',40),int(15.1*C),int(2.2*C))
+stamp(prop('bandit-wagon.png',38),int(15.0*C),int(5.7*C))
+stamp(prop('bandit-barrel.png',18),int(12.6*C),int(2.3*C))
+stamp(prop('bandit-barrel.png',16),int(11.4*C),int(5.7*C))
+# campfire on the castle yard
+cfx,cfy=int(14.2*C),int(4.2*C)
 d.ellipse((cfx-12,cfy-6,cfx+12,cfy+6),fill=(104,94,74))
 for a in range(9):
  ang=a/9*math.tau+0.2
@@ -191,27 +223,33 @@ characters={
  'zhangfei':dict(hair='#2f2b28',hairlight='#575049',skin='#c08a62',shadow='#8f5d3f',cloak='#4a3b2f',coat='#7c6a4e',accent='#b99a5c',eyes='#463a2c',style='beard'),
  # 아군 NPC
  'yuyan':dict(hair='#b9b3a4',hairlight='#e3ddcb',skin='#dcc3a4',shadow='#b79b82',cloak='#4a4a5e',coat='#9a99a2',accent='#cdbd8b',eyes='#5f5b4c',style='elder'),
- # 황건적
- 'zheng':dict(hair='#4d3a2c',hairlight='#7d6147',skin='#c8a07c',shadow='#9a7354',cloak='#6f5636',coat='#9a8459',accent='#c2a86b',eyes='#514533',style='beard'),
- 'deng':dict(hair='#41362e',hairlight='#6c5b48',skin='#bf9871',shadow='#926a4f',cloak='#6a5236',coat='#8f7d5a',accent='#bba068',eyes='#4d4234',style='short'),
- 'bandit':dict(hair='#594636',hairlight='#846b50',skin='#b78c66',shadow='#8d6549',cloak='#7a5230',coat='#a08a5c',accent='#d4b25e',eyes='#53452f',style='short'),
- 'bandit-archer':dict(hair='#5b4938',hairlight='#8a7054',skin='#b98f6b',shadow='#90694d',cloak='#6f4c2e',coat='#a58f60',accent='#cbaa58',eyes='#544630',style='short'),
- # 색만 바꾼 구 초상화(이전 세이브 호환용)
- 'aren':dict(hair='#aea998',hairlight='#d4c9ae',skin='#ddba96',shadow='#b48872',cloak='#374f60',coat='#849297',accent='#d4b26b',eyes='#5a694f',style='short'),
- 'boss':dict(hair='#49453c',hairlight='#716a56',skin='#c09b7a',shadow='#926d58',cloak='#824a3e',coat='#6b7269',accent='#b4a16f',eyes='#64533a',style='boss'),
-}
+     # 아군 지원
+ 'luzhi':dict(hair='#b9b3a4',hairlight='#e3ddcb',skin='#dcc3a4',shadow='#b79b82',cloak='#384a5c',coat='#7e8fa2',accent='#d8cd9a',eyes='#545648',style='elder'),
+ 'gongsun':dict(hair='#3d3a34',hairlight='#6d675c',skin='#d8b48e',shadow='#ac8462',cloak='#4d5666',coat='#98a3b0',accent='#dfe2e0',eyes='#4c4f45',style='elder'),
+ # 광종성 황건적 본대
+ 'jiao':dict(hair='#4a4034',hairlight='#7a6c56',skin='#cfae86',shadow='#a17c5c',cloak='#6f5f3c',coat='#a3946a',accent='#dcc07a',eyes='#5c5138',style='mage'),
+ 'bao':dict(hair='#43382c',hairlight='#73614a',skin='#c69c74',shadow='#976f50',cloak='#6b5334',coat='#95825c',accent='#c8ae6e',eyes='#514530',style='beard'),
+ 'liang':dict(hair='#3f352b',hairlight='#6d5c47',skin='#c39a73',shadow='#946c4e',cloak='#674f33',coat='#8f7d58',accent='#c3a96a',eyes='#4f4430',style='boss'),
+ 'elite':dict(hair='#453729',hairlight='#74604a',skin='#b78c66',shadow='#8d6549',cloak='#6e4a2c',coat='#9c8358',accent='#d9b862',eyes='#54452f',style='short'),
+  }
 for name,c in characters.items():
  turban='';lordcap='';elderbeard=''
  h,hl,sk,ss,cl,co,ac,ey=[c[k] for k in ['hair','hairlight','skin','shadow','cloak','coat','accent','eyes']]
- style=c['style'];female=style in ('long','mage','cleric','elder');jaw='M83 77 Q84 55 120 54 Q156 55 158 82 L152 124 Q143 147 122 155 Q101 147 89 129Z' if female else 'M81 80 Q83 54 119 53 Q155 53 160 83 L154 126 L140 147 L119 157 L97 143 L84 125Z'
+ style=c['style'];female=style in ('long','cleric','elder');jaw='M83 77 Q84 55 120 54 Q156 55 158 82 L152 124 Q143 147 122 155 Q101 147 89 129Z' if female else 'M81 80 Q83 54 119 53 Q155 53 160 83 L154 126 L140 147 L119 157 L97 143 L84 125Z'
  backhair=''
  if style in ('long','mage','cleric'):backhair=f'<path d="M77 91 Q66 44 115 34 Q167 29 171 87 L183 198 Q139 211 72 194Z" fill="{h}" stroke="#293331" stroke-width="3"/><path d="M159 92 Q168 140 161 186" fill="none" stroke="{hl}" stroke-opacity=".5" stroke-width="4"/>'
+ if name=='jiao':
+  backhair=f'<path d="M79 92 Q72 46 116 38 Q160 32 163 88 L166 130 Q150 118 145 92 Q128 74 96 84 L85 116Z" fill="{h}" stroke="#293331" stroke-width="3"/>'
  if style=='long':backhair+=f'<path d="M159 71 Q194 68 183 115 Q175 144 190 161 Q164 149 167 121Z" fill="{h}" stroke="#293331" stroke-width="3"/>'
- if name.startswith(('bandit','zheng','deng')):
+ if name.startswith(('bandit','zheng','deng','jiao','bao','liang','elite')):
   turban=f'<path d="M74 84 Q86 40 120 38 Q157 39 168 82 L164 96 Q120 78 78 96Z" fill="#d8bb62" stroke="#7d6631" stroke-width="3"/><path d="M84 74 Q118 52 158 74" fill="none" stroke="#f0dda0" stroke-width="2" opacity=".6"/>'
  if style=='lord':
   lordcap=f'<path d="M86 62 Q94 34 120 33 Q147 34 156 62 L150 74 Q120 62 92 74Z" fill="{ac}" stroke="#6f6438" stroke-width="3"/><path d="M120 33 L120 21" stroke="#6f6438" stroke-width="3"/><circle cx="120" cy="20" r="3.4" fill="#e7d59a"/>'
- if style=='elder':
+ if name=='liang':
+  lordcap=f'<path d="M84 60 Q98 30 120 30 Q143 30 156 60 L150 74 Q120 60 90 74Z" fill="#d3b76a" stroke="#7a6531" stroke-width="3"/><path d="M103 34 Q96 18 84 14 M137 34 Q144 18 156 14" fill="none" stroke="#d3b76a" stroke-width="3" stroke-linecap="round"/>'
+ if name=='gongsun':
+  lordcap=f'<path d="M62 44 Q84 52 120 52 Q156 52 178 44 L172 62 Q120 76 68 62Z" fill="#e8e6dc" stroke="#9aa0a4" stroke-width="2.5"/><path d="M120 52 L120 84" stroke="#9aa0a4" stroke-width="2"/>'
+ if style=='elder' and name=='luzhi':
   elderbeard=f'<path d="M90 116 Q120 128 150 115 L152 150 Q136 182 120 190 Q104 181 88 150Z" fill="#d6d0bd" stroke="#8d8874" stroke-width="2"/>'
  hairpath={
   'lord':'M83 96 L76 70 L94 62 L96 44 L118 52 L133 38 L146 52 L164 50 L163 70 L172 80 L158 92 L152 112 L143 90 L137 70 L120 84 L111 66 L97 88 L88 106Z',
@@ -261,4 +299,4 @@ for name,c in characters.items():
  <path d="M44 235 L55 276 M193 238 L183 277" stroke="#162c28" stroke-opacity=".4" stroke-width="4"/>
  </svg>'''
  (A/'portraits'/f'{name}.svg').write_text(svg)
-print('Created map, terrain and 9 original character portraits.')
+print('Created map, terrain and', len(characters), 'original character portraits.')
