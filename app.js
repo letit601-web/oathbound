@@ -1,0 +1,637 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const MW = 18, MH = 10, CW = 32, W = MW * CW, H = MH * CW;
+  const MAP = ['wwwwwww.ff...#####','wwwwwwwfff...#C#C#','wwwwww..f....#CCC#','wwwwww.......##K##','wwwwww..ff........','wwwww...ff........','wwwww...f.........','wwwww......ff...ff','wwwwww.....ff...fw','wwwwwwwww.f....www'];
+  const TERRAIN = {
+    '.': { name: '평지', icon: 'grass', move: 1, def: 0, evade: 0, desc: '시야가 트인 해안의 평야. 모든 동료가 자유롭게 이동합니다.' },
+    f: { name: '수풀', icon: 'tree', move: 2, def: 0, evade: 20, desc: '이동력 2를 소모하지만 회피 +20%를 얻습니다.' },
+    w: { name: '바다', icon: 'waves', move: '불가', def: 0, evade: 0, desc: '지상 유닛은 이동할 수 없습니다. 비행 특성을 가진 핀은 통과합니다.' },
+    '#': { name: '왕국 성벽', icon: 'castle', move: '불가', def: 0, evade: 0, desc: '견고한 아르델의 성벽. 남쪽 성문을 통해 진입하세요.' },
+    C: { name: '왕국', icon: 'castle', move: 1, def: 2, evade: 15, desc: '왕국의 안뜰. 방어 +2, 회피 +15%를 얻습니다.' },
+    K: { name: '왕국 성문', icon: 'castle', move: 1, def: 3, evade: 0, desc: '아르델의 관문. 방어 +3을 얻습니다.' }
+  };
+  const U = (id, name, en, role, roleIcon, hp, atk, def, spd, mv, range, x, y, extra = {}) => ({ id, name, en, role, roleIcon, hp, max: hp, atk, def, spd, mv, range, x, y, team: 'p', done: false, portrait: id, ...extra });
+  const ALL_UNITS = [
+    U('aren', '아렌', 'AREN', '선봉장 · 검사', 'sword', 26, 9, 4, 7, 4, [1, 1], 6, 7, { lord: true, shortRole: '선봉장', bio: '먼바다 너머의 세상을 꿈꾸는 신참 지휘관. 아직 서툴지만, 동료를 지키겠다는 서약만큼은 흔들리지 않는다.' }),
+    U('bram', '브람', 'BRAM', '철벽의 방패병', 'shield', 30, 8, 7, 3, 3, [1, 1], 5, 7, { shortRole: '방패병', bio: '오랜 전장을 견뎌온 노련한 방패병. 그의 방패 뒤에서는 누구도 두려움에 떨지 않는다.' }),
+    U('sera', '세라', 'SERA', '질풍의 기병', 'horse', 22, 8, 3, 9, 5, [1, 1], 7, 8, { mounted: true, shortRole: '기병', bio: '바람보다 빠르게 전장을 가로지르는 왕국의 정찰 기사. 빠른 이동과 연속 공격에 능하다.' }),
+    U('iris', '이리스', 'IRIS', '별을 읽는 마도사', 'wand', 18, 9, 1, 6, 4, [1, 2], 6, 8, { magic: true, shortRole: '마도사', bio: '별의 흐름으로 운명을 읽는 마도사. 두꺼운 갑옷도 꿰뚫는 마법으로 동료의 길을 연다.' }),
+    U('fin', '핀', 'FINN', '바람깃의 궁수', 'bow', 19, 7, 2, 7, 4, [2, 3], 7, 7, { fly: true, shortRole: '궁수 · 비행', bio: '바람의 정령과 계약한 궁수. 물과 수풀을 자유롭게 넘나들며 먼 거리에서 적을 견제한다.' }),
+    U('elian', '엘리안', 'ELIAN', '새벽의 치유사', 'heart', 20, 4, 2, 6, 4, [1, 1], 6, 6, { heal: 8, shortRole: '치유사', bio: '상처와 두려움을 함께 보듬는 새벽의 치유사. 가까운 동료의 생명력을 회복시킬 수 있다.' }),
+    U('raider', '산적 검객', 'RAIDER', '검은 송곳니단 · 검객', 'sword', 18, 6, 3, 4, 3, [1, 1], 10, 7, { team: 'e', portrait: 'enemy', shortRole: '검객' }),
+    U('bowman', '산적 궁수', 'BOWMAN', '검은 송곳니단 · 궁수', 'bow', 16, 6, 1, 5, 3, [2, 3], 12, 5, { team: 'e', portrait: 'enemy', shortRole: '궁수' }),
+    U('guard', '산적 경비병', 'GUARD', '검은 송곳니단 · 중갑병', 'shield', 22, 6, 5, 3, 2, [1, 1], 15, 5, { team: 'e', portrait: 'enemy', shortRole: '중갑병' }),
+    U('boss', '검은 송곳니', 'BLACK FANG', '해안을 약탈하는 산적 두목', 'crown', 30, 8, 4, 5, 0, [1, 2], 15, 3, { team: 'e', portrait: 'boss', boss: true, shortRole: '산적 두목' })
+  ];
+  // 초반에는 아렌(늑대)·핀(앵무새)·엘리안(백조)만 출전. 나머지는 데이터를 남겨 두었으니 나중에 합류시킬 때 RESERVE_IDS에서 빼면 됩니다.
+  const RESERVE_IDS = ['bram', 'sera', 'iris'];
+  const INITIAL_UNITS = ALL_UNITS.filter(u => !RESERVE_IDS.includes(u.id));
+  const ALLY_IDS = INITIAL_UNITS.filter(u => u.team === 'p').map(u => u.id);
+  const STEPS = [
+    { title: '첫 발을 내딛다', text: '<strong>아렌</strong>을 선택한 뒤, 파란 이동 범위 안의 금빛 표시 칸으로 이동하세요.', cue: '이동할 위치 확인' },
+    { title: '검을 드는 순간', text: '잘했어요. <strong>공격</strong>을 선택하고, 가까운 산적의 전투 예상을 확인하세요.', cue: '공격 가능한 적 확인' },
+    { title: '한 수 앞을 내다보다', text: '적에게 커서를 올려 피해와 명중, 반격을 확인하세요. 적을 <strong>클릭</strong>하면 바로 전투가 시작됩니다.', cue: '전투 예상 다시 보기' },
+    { title: '동료와 함께하는 전술', text: '다른 동료도 행동시켜 보세요. 모든 동료가 행동을 마치면 턴이 자동으로 끝나고, 먼저 끝내려면 <strong>턴 종료</strong>를 누르세요.', cue: '다음 동료 선택' },
+    { title: '왕국의 성문을 향해', text: '<strong>수풀의 회피 보너스</strong>를 활용해 성문을 지키는 검은 송곳니를 쓰러뜨리세요.', cue: '두목의 위치 확인' }
+  ];
+  const SAVE_KEY = 'oathbound_coast_v2', SETTINGS_KEY = 'oathbound_settings_v1';
+  const safeRead = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch { return fallback; } };
+  const safeWrite = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+  let settings = { sound: false, tips: true, motion: true, ...safeRead(SETTINGS_KEY, {}) };
+  const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'aren', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, guide: 0, busy: false, over: false, logs: [{ turn: 1, msg: '아르델 남부 해안에 상륙했습니다. 첫 임무를 시작합니다.' }] });
+  let S = freshState();
+  const saved = safeRead(SAVE_KEY, null);
+  if (saved && saved.version === 2 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH) && !saved.over) {
+    S.units = saved.units; S.turn = saved.turn || 1; S.guide = Math.min(4, saved.guide || 0); S.logs = saved.logs || S.logs;
+  }
+  const canvas = $('tacticalOverlay'), ctx = canvas.getContext('2d'); ctx.scale(2, 2);
+  const unitNodes = new Map(); let toastTimer, hintTimer, audioContext, panDrag = null, suppressClickUntil = 0;
+  const alive = () => S.units.filter(u => u.hp > 0);
+  const allies = () => alive().filter(u => u.team === 'p');
+  const enemies = () => alive().filter(u => u.team === 'e');
+  const getUnit = id => S.units.find(u => u.id === id);
+  const selected = () => getUnit(S.selected);
+  const focused = () => getUnit(S.focused) || getUnit('aren');
+  const at = (x, y) => alive().find(u => u.x === x && u.y === y);
+  const inBounds = (x, y) => x >= 0 && x < MW && y >= 0 && y < MH;
+  const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  const inRange = (u, n) => n >= u.range[0] && n <= u.range[1];
+  const keyOf = (x, y) => `${x},${y}`;
+  const delay = ms => new Promise(r => setTimeout(r, settings.motion ? ms : Math.min(ms, 30)));
+  const fmtRange = u => u.range[0] === u.range[1] ? u.range[0] : `${u.range[0]}–${u.range[1]}`;
+  // GitHub Pages 배포판은 PC 전용 외부 카드 폴더에 의존하지 않고 저장소에 포함된 SVG 초상화를 사용합니다.
+  const portrait = u => `assets/portraits/${u.portrait}.svg`;
+  const fallbackArt = u => `onerror="this.onerror=null;this.src='assets/portraits/${u.portrait}.svg'"`;
+  const labelAt = (x, y) => `${String.fromCharCode(65 + x)} · ${String(y + 1).padStart(2, '0')}`;
+
+  function saveGame() {
+    if (S.phase !== 'p' || S.busy) return;
+    safeWrite(SAVE_KEY, { version: 2, units: S.units, turn: S.turn, guide: S.guide, logs: S.logs, over: S.over });
+  }
+  function notify(message) {
+    const t = $('toast'); t.querySelector('span').textContent = message; t.classList.add('visible');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('visible'), 3300);
+  }
+  function sound(type = 'select') {
+    if (!settings.sound) return;
+    try {
+      audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
+      oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.type = 'sine';
+      const f = type === 'hit' ? 130 : type === 'phase' ? 392 : type === 'heal' ? 659 : 523;
+      oscillator.frequency.setValueAtTime(f, audioContext.currentTime); oscillator.frequency.exponentialRampToValueAtTime(f * (type === 'hit' ? .6 : 1.3), audioContext.currentTime + .13);
+      gain.gain.setValueAtTime(.035, audioContext.currentTime); gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .18);
+      oscillator.start(); oscillator.stop(audioContext.currentTime + .2);
+    } catch {}
+  }
+  function log(message) {
+    S.logs.push({ turn: S.turn, msg: message }); if (S.logs.length > 70) S.logs.shift();
+    $('lastLog').textContent = message;
+  }
+  function terrainAt(x, y) { return TERRAIN[MAP[y]?.[x]] || TERRAIN['.']; }
+  function moveCost(u, x, y) {
+    const t = MAP[y][x];
+    if (t === '#') return Infinity;
+    if (u.fly) return 1;
+    if (t === 'w') return Infinity;
+    if (t === 'f') return u.mounted ? 3 : 2;
+    return 1;
+  }
+  function reachable(u) {
+    const start = keyOf(u.x, u.y), costs = new Map([[start, 0]]), prev = new Map(), queue = [[u.x, u.y, 0]];
+    while (queue.length) {
+      queue.sort((a, b) => a[2] - b[2]); const [x, y, spent] = queue.shift();
+      if (spent > costs.get(keyOf(x, y))) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy; if (!inBounds(nx, ny)) continue;
+        const occupant = at(nx, ny); if (occupant && occupant.team !== u.team) continue;
+        const n = spent + moveCost(u, nx, ny), key = keyOf(nx, ny);
+        if (n > u.mv || n >= (costs.get(key) ?? Infinity)) continue;
+        costs.set(key, n); prev.set(key, keyOf(x, y)); queue.push([nx, ny, n]);
+      }
+    }
+    return { costs, prev };
+  }
+  function stops(u, reach) { return [...reach.costs.keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => !at(x, y) || at(x, y).id === u.id); }
+  function pathTo(reach, x, y) { const path = []; let key = keyOf(x, y); while (key) { path.unshift(key.split(',').map(Number)); key = reach.prev.get(key); } return path; }
+  function targets(u) { return enemies().filter(e => inRange(u, dist(u, e))); }
+  function healTargets(u) { return allies().filter(a => a.hp < a.max && dist(u, a) <= 2); }
+
+  function renderUnits() {
+    for (const u of S.units) {
+      let node = unitNodes.get(u.id);
+      if (!node) {
+        node = document.createElement('button'); node.type = 'button'; node.dataset.unit = u.id;
+        node.innerHTML = `<span class="token-image"><img src="${portrait(u)}" ${fallbackArt(u)} alt="" draggable="false"></span><span class="selection-arrow"></span><span class="token-hp"><span></span><i></i></span><span class="token-role">${icon(u.roleIcon)}</span>${u.boss ? `<span class="boss-crown">${icon('crown')}</span>` : ''}`;
+        $('units').append(node); unitNodes.set(u.id, node);
+      }
+      node.className = `unit-token ${u.team === 'e' ? 'enemy' : 'ally'}${S.selected === u.id ? ' selected' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' dead' : ''}`;
+      if (['attack', 'forecast'].includes(S.mode) && u.team === 'e' && selected() && inRange(selected(), dist(selected(), u))) node.classList.add('targetable');
+      if (S.mode === 'heal' && u.team === 'p' && selected() && u.hp < u.max && dist(selected(), u) <= 2) node.classList.add('healable');
+      node.style.left = `${(u.x + .5) / MW * 100}%`; node.style.top = `${(u.y + .5) / MH * 100}%`;
+      node.style.zIndex = String(u.y + (S.selected === u.id ? 30 : 1));
+      node.querySelector('.token-hp>span').style.width = `${u.hp / u.max * 100}%`;
+      node.setAttribute('aria-label', `${u.team === 'e' ? '적' : '동료'} ${u.name}, ${u.role}, HP ${u.hp}/${u.max}${u.done ? ', 행동 완료' : ''}`);
+      node.setAttribute('title', `${u.name} · ${u.shortRole} | HP ${u.hp}/${u.max}`);
+      node.setAttribute('aria-pressed', S.selected === u.id ? 'true' : 'false');
+      node.tabIndex = u.hp > 0 ? 0 : -1; node.hidden = u.hp <= 0;
+    }
+  }
+  function renderRoster() {
+    $('partyRoster').innerHTML = ALLY_IDS.map((id, index) => {
+      const u = getUnit(id);
+      return `<button class="party-card${S.focused === id ? ' active' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' fallen' : ''}" data-ally="${id}" title="${u.name} 선택 (${index + 1})" aria-label="${u.name} 선택, ${u.shortRole}, HP ${u.hp}/${u.max}"><span class="party-card-number">0${index + 1}</span><span class="party-avatar"><img src="${portrait(u)}" ${fallbackArt(u)} alt=""></span><span class="party-card-copy"><span class="party-card-name">${u.name}${u.lord ? icon('crown') : ''}</span><span class="party-card-role">${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.shortRole}</span><span class="party-mini-hp"><span class="mini-bar"><i style="width:${u.hp / u.max * 100}%"></i></span>${u.hp}<span style="opacity:.45">/${u.max}</span></span></span></button>`;
+    }).join('');
+    const ready = allies().filter(u => !u.done).length;
+    $('partyCount').innerHTML = `${allies().length} <i>/ ${ALLY_IDS.length}</i>`;
+    $('readyCount').textContent = `${ready}명 행동 가능`;
+    $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '적이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 동료가 ${ready}명 있습니다.` : '모든 동료가 행동을 마쳤습니다.'}`;
+  }
+  function stat(a, d) {
+    const terrain = terrainAt(d.x, d.y), armor = d.def + terrain.def;
+    const damage = Math.max(0, a.atk - (a.magic ? Math.floor(armor / 2) : armor));
+    let hit = Math.max(40, Math.min(100, 88 + (a.spd - d.spd) * 3 - terrain.evade));
+    let crit = Math.max(0, Math.min(30, 4 + (a.spd - d.spd)));
+    if (S.turn === 1 && a.id === 'aren' && d.id === 'raider') { hit = 100; crit = 0; }
+    return { damage, hit, crit };
+  }
+  function attackPlan(a, d) {
+    const list = [[a, d]], n = dist(a, d);
+    if (inRange(d, n)) list.push([d, a]);
+    if (a.spd >= d.spd + 4) list.push([a, d]);
+    else if (d.spd >= a.spd + 4 && inRange(d, n)) list.push([d, a]);
+    return list;
+  }
+  function simulate(a, d) {
+    const ap = stat(a, d), dp = stat(d, a);
+    let ha = a.hp, hd = d.hp, countA = 0, countD = 0;
+    for (const [attacker] of attackPlan(a, d)) {
+      if (ha <= 0 || hd <= 0) break;
+      if (attacker.id === a.id) { hd = Math.max(0, hd - ap.damage); countA++; } else { ha = Math.max(0, ha - dp.damage); countD++; }
+    }
+    return { ap, dp, countA, countD, afterA: ha, afterD: hd };
+  }
+  // 현재 HP는 초록, 예상 손실은 빨간 구간으로 표시하는 게이지(모든 공격이 명중한다고 가정).
+  const hpBar = (u, after) => `<div class="pred-bar"><i class="cur" style="width:${after / u.max * 100}%"></i><i class="loss" style="left:${after / u.max * 100}%;width:${(u.hp - after) / u.max * 100}%"></i></div><div class="forecast-hp">HP ${u.hp} → <em class="${after < u.hp ? 'down' : ''}">${after}</em></div>`;
+  function forecastHtml(a, d) {
+    const { ap, dp, countA, countD, afterA, afterD } = simulate(a, d);
+    return `<div class="forecast"><div class="forecast-header">${icon('sword')} 전투 예상<span>전부 명중 시 기준</span></div><div class="forecast-combatants"><div class="forecast-side"><div class="forecast-name">${a.name}</div><div class="forecast-numbers"><b>${ap.damage}</b>${countA > 1 ? '× ' + countA : ''} 피해</div><div class="forecast-details">명중 ${ap.hit}% · 치명 ${ap.crit}%</div>${hpBar(a, afterA)}</div><div class="forecast-center">VS</div><div class="forecast-side defender"><div class="forecast-name">${d.name}</div><div class="forecast-numbers"><b>${countD ? dp.damage : '—'}</b>${countD > 1 ? '× ' + countD : ''} ${countD ? '반격' : '반격 불가'}</div><div class="forecast-details">${countD ? `명중 ${dp.hit}%` : '반격 없음'}</div>${hpBar(d, afterD)}</div></div><div class="forecast-hint">${afterD === 0 ? '명중 시 적을 쓰러뜨릴 수 있습니다.' : countD ? '상대의 반격에 주의하세요.' : '이 거리에서는 상대가 반격하지 못합니다.'}</div></div>`;
+  }
+  function renderInspector() {
+    const panel = $('unitPanel'), u = focused(); if (!u) return;
+    const isActing = selected() && selected().id === u.id && S.phase === 'p' && !S.over;
+    const action = isActing && S.mode === 'action';
+    const forecasting = isActing && S.mode === 'forecast' && getUnit(S.target)?.hp > 0;
+    const attackMode = isActing && S.mode === 'attack';
+    const healMode = isActing && S.mode === 'heal';
+    panel.className = `unit-panel panel${forecasting ? ' has-forecast' : ''}`;
+    const place = terrainAt(u.x, u.y);
+    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? 'ARDEL KINGDOM' : 'BLACK FANG CLAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>01</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div></div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 동료를 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ' · 치유 ' + u.heal : '')}</span></div>`}`;
+    // 행동 메뉴(공격/스킬/아이템/대기)는 지도 위 캐릭터 옆 창(#actionMenu)에서 처리합니다.
+    if ($('cancelAction')) $('cancelAction').onclick = cancelAction;
+    if ($('confirmAttack')) $('confirmAttack').onclick = confirmAttack;
+  }
+  // 이동 후 행동 메뉴: 공격 / 스킬 / 아이템 / 대기. 사거리 안에 적이 없으면 공격·스킬은 회색(비활성) 처리하고, 치유사의 스킬(치유)만 예외로 항상 활성.
+  function actionMenuHtml(u) {
+    const foes = targets(u).length > 0;
+    const cell = (act, name, label, on, cls = '', tip = '') => `<button class="pop-item ${on ? 'is-on' : 'is-off'}${cls}" data-act="${act}" role="menuitem" aria-disabled="${on ? 'false' : 'true'}"${tip ? ` title="${tip}"` : ''}>${icon(name)}<span>${label}</span></button>`;
+    const noFoe = '사거리 안에 적이 없습니다';
+    return `${cell('attack', 'sword', '공격', foes, foes ? ' primary' : '', foes ? '' : noFoe)}${cell('skill', 'skill', '스킬', !!u.heal || foes, '', u.heal ? '치유 · 아군 회복' : foes ? '' : noFoe)}${cell('item', 'bag', '아이템', true)}${cell('wait', 'check', '대기', true)}<div class="pop-sep"></div><button class="pop-item cancel" data-act="cancel" role="menuitem" title="이동 취소 (우클릭 / Esc)">${icon('undo')}<span>이동 취소</span></button>`;
+  }
+  function menuAttack() {
+    const u = selected(); if (!u || S.busy) return;
+    if (!targets(u).length) return notify('사거리 안에 적이 없어 공격할 수 없습니다.');
+    enterAttack();
+  }
+  function menuSkill() {
+    const u = selected(); if (!u || S.busy) return;
+    if (u.heal) return enterHeal();
+    if (!targets(u).length) return notify('사거리 안에 적이 없어 스킬을 사용할 수 없습니다.');
+    notify('아직 습득한 스킬이 없습니다.');
+  }
+  function menuItem() {
+    if (S.busy) return;
+    notify('소지한 아이템이 없습니다.');
+  }
+  // 이동이 끝난 유닛 바로 옆에 뜨는 행동 메뉴. 확대/축소와 드래그를 따라가며 크기는 일정하게 유지됩니다.
+  function renderActionMenu() {
+    const menu = $('actionMenu'), u = selected();
+    const show = !!u && S.mode === 'action' && !S.busy && S.phase === 'p' && !S.over;
+    if (!show) { menu.hidden = true; return; }
+    menu.innerHTML = actionMenuHtml(u); menu.hidden = false; placeActionMenu();
+  }
+  function placeActionMenu() {
+    const menu = $('actionMenu'), u = selected(); if (menu.hidden || !u) return;
+    const token = unitNodes.get(u.id), off = Math.round((token ? token.offsetWidth : 42) * S.zoom / 2 + 8);
+    const right = u.x < MW - 5, vertical = u.y <= 2 ? 'top' : u.y >= MH - 3 ? 'bottom' : 'mid';
+    const tx = right ? `${off}px` : `calc(-100% - ${off}px)`, ty = vertical === 'top' ? '-18px' : vertical === 'bottom' ? 'calc(-100% + 18px)' : '-50%';
+    menu.style.left = `${(u.x + .5) / MW * 100}%`; menu.style.top = `${(u.y + .5) / MH * 100}%`;
+    menu.style.transform = `scale(${1 / S.zoom}) translate(${tx}, ${ty})`;
+  }
+  // 공격 모드에서 사거리 안의 적에게 커서를 올리면: 전투 예상표 + 지도 위 HP 게이지에 예상 손실(빨간색) 표시.
+  function updatePreview(x, y) {
+    const a = selected(); let id = null;
+    if (a && S.mode === 'attack' && !S.busy) { const t = at(x, y); if (t && t.team === 'e' && inRange(a, dist(a, t))) id = t.id; }
+    if (id !== S.previewId) { S.previewId = id; renderPreview(); drawOverlay(); }
+  }
+  function renderPreview() {
+    const card = $('forecastPop'), a = selected(), d = S.previewId ? getUnit(S.previewId) : null;
+    for (const node of unitNodes.values()) { const loss = node.querySelector('.token-hp>i'); if (loss) loss.style.width = '0'; }
+    if (!a || !d || d.hp <= 0 || S.mode !== 'attack' || !inRange(a, dist(a, d))) { S.previewId = null; card.hidden = true; return; }
+    const sim = simulate(a, d);
+    for (const [u, after] of [[d, sim.afterD], [a, sim.afterA]]) {
+      const loss = unitNodes.get(u.id)?.querySelector('.token-hp>i'); if (!loss) continue;
+      loss.style.left = `${after / u.max * 100}%`; loss.style.width = `${(u.hp - after) / u.max * 100}%`;
+    }
+    card.innerHTML = forecastHtml(a, d); card.hidden = false; placeForecast();
+  }
+  function placeForecast() {
+    const card = $('forecastPop'), a = selected(), d = S.previewId ? getUnit(S.previewId) : null; if (card.hidden || !a || !d) return;
+    const token = unitNodes.get(d.id), off = Math.round((token ? token.offsetWidth : 42) * S.zoom / 2 + 8);
+    let right = a.x <= d.x; if (right && d.x >= MW - 6) right = false; else if (!right && d.x < 5) right = true;
+    const vertical = d.y <= 2 ? 'top' : d.y >= MH - 3 ? 'bottom' : 'mid';
+    const tx = right ? `${off}px` : `calc(-100% - ${off}px)`, ty = vertical === 'top' ? '-18px' : vertical === 'bottom' ? 'calc(-100% + 18px)' : '-50%';
+    card.style.left = `${(d.x + .5) / MW * 100}%`; card.style.top = `${(d.y + .5) / MH * 100}%`;
+    card.style.transform = `scale(${1 / S.zoom}) translate(${tx}, ${ty})`;
+  }
+  function renderTutorial() {
+    const n = S.guide, step = STEPS[n];
+    $('tutorialCurrent').textContent = String(n + 1).padStart(2, '0');
+    $('tutorialTitle').textContent = step.title; $('tutorialText').innerHTML = step.text;
+    $('tutorialCue').innerHTML = `${step.cue}${icon('arrow')}`;
+    [...$('tutorialProgress').children].forEach((el, i) => el.classList.toggle('active', i <= n));
+    $('guideMarker').style.display = n === 0 && settings.tips ? 'block' : 'none';
+    $('guideMarker').style.left = `${9 / MW * 100}%`; $('guideMarker').style.top = '70%';
+  }
+  function renderTurn() {
+    $('turnNumber').textContent = String(S.turn).padStart(2, '0');
+    $('phaseEnglish').textContent = S.phase === 'p' ? 'PLAYER PHASE' : 'ENEMY PHASE';
+    $('phaseKorean').innerHTML = `<i style="${S.phase === 'e' ? 'background:#cc9677' : ''}"></i>${S.phase === 'p' ? '아군 페이즈' : '적군 페이즈'}`;
+    $('endTurn').disabled = S.phase === 'e' || S.busy || S.over;
+  }
+  function renderAll() { renderUnits(); renderRoster(); renderInspector(); renderTutorial(); renderTurn(); drawOverlay(); renderActionMenu(); renderPreview(); }
+  function setGuide(n) { if (n > S.guide) { S.guide = Math.min(4, n); renderTutorial(); } }
+  function drawCell(x, y, fill, stroke = null, inset = 1.5) {
+    const px = x * CW + inset, py = y * CW + inset, size = CW - inset * 2;
+    ctx.beginPath(); ctx.roundRect(px, py, size, size, 1.8); ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.lineWidth = .65; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+  function threatCells(e) {
+    const cells = new Set(), r = reachable(e);
+    for (const [x, y] of stops(e, r)) {
+      for (let dy = -e.range[1]; dy <= e.range[1]; dy++) for (let dx = -e.range[1]; dx <= e.range[1]; dx++) {
+        if (!inRange(e, Math.abs(dx) + Math.abs(dy)) || !inBounds(x + dx, y + dy)) continue;
+        if (MAP[y + dy][x + dx] !== '#') cells.add(keyOf(x + dx, y + dy));
+      }
+    }
+    return cells;
+  }
+  function drawOverlay() {
+    ctx.clearRect(0, 0, W, H);
+    if (S.grid) {
+      ctx.strokeStyle = '#e5e3bb28'; ctx.lineWidth = .4;
+      for (let x = 0; x <= MW; x++) { ctx.beginPath(); ctx.moveTo(x * CW, 0); ctx.lineTo(x * CW, H); ctx.stroke(); }
+      for (let y = 0; y <= MH; y++) { ctx.beginPath(); ctx.moveTo(0, y * CW); ctx.lineTo(W, y * CW); ctx.stroke(); }
+    }
+    if (S.threat || S.threatFocus) {
+      const cells = new Set();
+      for (const e of enemies().filter(e => S.threat || e.id === S.threatFocus)) for (const key of threatCells(e)) cells.add(key);
+      for (const key of cells) { const [x, y] = key.split(',').map(Number); drawCell(x, y, '#ba563034', '#ffc1a044'); }
+    }
+    const u = selected();
+    if (u && S.mode === 'move' && S.reach) {
+      const danger = S.moveThreat || new Set();
+      for (const [x, y] of stops(u, S.reach)) {
+        if (x === u.x && y === u.y) continue;
+        if (danger.has(keyOf(x, y))) drawCell(x, y, '#f0892a5c', '#ffbe7ae0');
+        else drawCell(x, y, '#3f8fe058', '#a9d2ffb8');
+      }
+      drawCell(u.x, u.y, '#ecd28e24', '#f7e1a9b0');
+    }
+    if (u && ['attack', 'forecast', 'heal'].includes(S.mode)) {
+      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+        const n = Math.abs(x - u.x) + Math.abs(y - u.y);
+        if ((S.mode === 'heal' ? n <= 2 : inRange(u, n)) && MAP[y][x] !== '#') drawCell(x, y, S.mode === 'heal' ? '#96c88d30' : '#b5553635', S.mode === 'heal' ? '#d1e3b966' : '#ffd4a86b');
+      }
+    }
+    if (S.path.length > 1 && S.mode === 'move') {
+      ctx.beginPath(); S.path.forEach(([x, y], i) => i ? ctx.lineTo((x + .5) * CW, (y + .5) * CW) : ctx.moveTo((x + .5) * CW, (y + .5) * CW));
+      ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2; ctx.strokeStyle = '#f6e4a8d9'; ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]);
+      const [x, y] = S.path[S.path.length - 1]; ctx.beginPath(); ctx.arc((x + .5) * CW, (y + .5) * CW, 3, 0, Math.PI * 2); ctx.fillStyle = '#ead29b'; ctx.fill();
+    }
+    const focusT = S.mode === 'forecast' ? getUnit(S.target) : S.mode === 'attack' ? getUnit(S.previewId) : null;
+    if (focusT && focusT.hp > 0) drawCell(focusT.x, focusT.y, '#e2504024', '#ffb08ae6', 1);
+    if (S.hover && !S.busy) { const [x, y] = S.hover; drawCell(x, y, '#fff7cd06', '#fff2c999', .6); }
+  }
+  function inspectTerrain(x, y) {
+    const t = terrainAt(x, y);
+    $('terrainDetail').innerHTML = `<span class="terrain-icon">${icon(t.icon)}</span><strong>${t.name}</strong><span class="terrain-stat">이동 ${t.move} <i>·</i> 방어 +${t.def} <i>·</i> 회피 +${t.evade}%</span>`;
+    $('tileCoordinate').textContent = labelAt(x, y);
+  }
+  function undoMovement() {
+    if (S.origin && selected()) { selected().x = S.origin.x; selected().y = S.origin.y; }
+    S.origin = null;
+  }
+  function selectUnit(id, announce = false) {
+    const u = getUnit(id); if (!u || S.busy) return;
+    if (S.phase !== 'p') { notify('적군 페이즈가 끝날 때까지 기다려 주세요.'); return; }
+    if (S.origin && S.selected !== id) undoMovement();
+    S.focused = id; S.target = null; S.path = []; S.threatFocus = null;
+    if (u.hp <= 0 || u.done || S.over || u.team === 'e') {
+      S.selected = null; S.mode = 'idle'; renderAll();
+      if (u.done && announce) notify(`${u.name}은(는) 이번 턴의 행동을 마쳤습니다.`);
+      return;
+    }
+    if (S.origin) undoMovement();
+    S.selected = id; S.mode = 'move'; S.reach = reachable(u); S.hover = [u.x, u.y];
+    S.moveThreat = new Set(); for (const e of enemies()) for (const key of threatCells(e)) S.moveThreat.add(key);
+    renderAll(); inspectTerrain(u.x, u.y); sound();
+    if (announce && settings.tips) notify(`${u.name} 선택 · 파란 칸을 클릭해 이동하세요. 주황 칸은 적의 공격 범위입니다.`);
+  }
+  function focusEnemy(id) {
+    const enemy = getUnit(id); if (!enemy || enemy.hp <= 0) return;
+    S.focused = id; S.threatFocus = S.threatFocus === id ? null : id;
+    renderInspector(); drawOverlay();
+  }
+  function cellFromEvent(event) {
+    const r = $('world').getBoundingClientRect();
+    return [Math.floor((event.clientX - r.left) / r.width * MW), Math.floor((event.clientY - r.top) / r.height * MH)];
+  }
+  async function walk(u, path) {
+    for (const [x, y] of path.slice(1)) { u.x = x; u.y = y; renderUnits(); await delay(130); }
+  }
+  async function moveTo(x, y) {
+    const u = selected(); if (!u || !S.reach || !S.reach.costs.has(keyOf(x, y))) return;
+    if (at(x, y) && at(x, y).id !== u.id) { notify('다른 유닛이 있는 칸에는 멈출 수 없습니다.'); return; }
+    S.origin = { x: u.x, y: u.y }; S.busy = true;
+    const path = pathTo(S.reach, x, y); S.path = []; S.hover = null; renderTurn(); drawOverlay();
+    await walk(u, path); S.busy = false; S.mode = 'action';
+    if (u.id === 'aren' && (x !== S.origin.x || y !== S.origin.y)) setGuide(1);
+    log(`${u.name}, ${labelAt(x, y)}(으)로 이동.`); renderAll(); inspectTerrain(x, y); sound();
+    if (!targets(u).length && !u.heal && settings.tips) notify('공격할 적이 없습니다. 대기하거나 이동을 취소하세요.');
+  }
+  function enterAttack() {
+    const u = selected(); if (!u || S.busy) return;
+    const foes = targets(u); if (!foes.length) { notify('사거리 안에 공격할 적이 없습니다.'); return; }
+    S.mode = 'attack'; S.target = null; S.previewId = null; S.focused = u.id; S.threatFocus = null;
+    if (settings.tips) notify('적에게 커서를 올리면 전투 예상이 표시됩니다. 클릭하면 공격합니다.');
+    setGuide(2); renderAll(); sound();
+  }
+  function enterHeal() {
+    const u = selected(); if (!u || !u.heal || S.busy) return;
+    if (!healTargets(u).length) return notify('가까운 동료가 모두 건강합니다.');
+    S.mode = 'heal'; S.target = null; renderAll(); notify('초록색 범위 안에서 회복할 동료를 선택하세요.');
+    if (window.innerWidth <= 760) $('mapStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function cancelAction() {
+    if (S.busy || S.phase !== 'p' || S.over) return;
+    if (['forecast', 'attack', 'heal'].includes(S.mode)) { S.mode = 'action'; S.target = null; S.focused = S.selected; renderAll(); return; }
+    if (S.mode === 'action' && selected()) { const id = S.selected; undoMovement(); S.mode = 'idle'; selectUnit(id); notify('이동을 취소했습니다.'); return; }
+    undoMovement(); S.selected = null; S.mode = 'idle'; S.reach = null; S.path = []; S.target = null; S.threatFocus = null; renderAll();
+  }
+  function finishAction() {
+    const u = selected(); if (!u || S.busy) return;
+    u.done = true; S.origin = null; S.selected = null; S.mode = 'idle'; S.reach = null; S.path = []; S.target = null;
+    log(`${u.name}, 행동을 마쳤습니다.`); renderAll(); saveGame();
+    autoEndTurn();
+  }
+  // 모든 생존 동료가 행동을 마치면 잠시 뒤 자동으로 턴을 종료합니다(수동 턴 종료도 그대로 가능).
+  function autoEndTurn() {
+    const ready = () => !S.over && S.phase === 'p' && !S.busy && allies().length > 0 && allies().every(a => a.done);
+    if (!ready()) return;
+    notify('모든 동료가 행동을 마쳐 자동으로 턴을 종료합니다.');
+    setTimeout(() => { if (ready()) endTurn(); }, 900);
+  }
+  function floatEffect(u, text, type = '') {
+    const el = document.createElement('div'); el.className = `damage-number ${type}`; el.textContent = text;
+    el.style.left = `${(u.x + .5) / MW * 100}%`; el.style.top = `${(u.y + .1) / MH * 100}%`;
+    $('mapEffects').append(el); setTimeout(() => el.remove(), 1000);
+  }
+  async function hit(a, d) {
+    const stats = stat(a, d), node = unitNodes.get(a.id);
+    node?.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.7)', scale: '1.07' }, { filter: 'brightness(1)' }], { duration: settings.motion ? 250 : 1 });
+    await delay(160);
+    if (Math.random() * 100 < stats.hit) {
+      const critical = Math.random() * 100 < stats.crit, damage = stats.damage * (critical ? 3 : 1);
+      d.hp = Math.max(0, d.hp - damage);
+      const dn = unitNodes.get(d.id); dn?.classList.add('hit'); setTimeout(() => dn?.classList.remove('hit'), 380);
+      floatEffect(d, critical ? `${damage} !` : String(damage), critical ? 'critical' : '');
+      const slash = document.createElement('div'); slash.className = 'hit-flash'; slash.style.left = `${(d.x + .5) / MW * 100}%`; slash.style.top = `${(d.y + .5) / MH * 100}%`; $('mapEffects').append(slash); setTimeout(() => slash.remove(), 350);
+      log(`${a.name} → ${d.name}: ${damage} 피해${critical ? ' (치명타)' : ''}.`); sound('hit');
+    } else { floatEffect(d, 'MISS', 'miss'); log(`${d.name}, ${a.name}의 공격을 회피.`); }
+    const hpbar = unitNodes.get(d.id)?.querySelector('.token-hp>span'); if (hpbar) hpbar.style.width = `${d.hp / d.max * 100}%`;
+    renderInspector(); await delay(410);
+    if (d.hp <= 0) { unitNodes.get(d.id)?.classList.add('dead'); log(`${d.name} 전투불능.`); await delay(320); }
+    renderUnits(); renderRoster();
+  }
+  async function battle(a, d) {
+    for (const [attacker, defender] of attackPlan(a, d)) {
+      if (attacker.hp <= 0 || defender.hp <= 0) break;
+      await hit(attacker, defender);
+    }
+  }
+  async function confirmAttack() {
+    const a = selected(), d = getUnit(S.target);
+    if (!a || !d || d.hp <= 0 || S.busy || !inRange(a, dist(a, d))) return;
+    S.busy = true; S.mode = 'idle'; S.target = null; S.origin = null; S.hover = null; renderAll();
+    await battle(a, d); a.done = true; S.selected = null; S.focused = a.id; S.mode = 'idle'; S.busy = false;
+    setGuide(3); renderAll();
+    if (!checkEnd()) { saveGame(); autoEndTurn(); }
+  }
+  async function healUnit(target) {
+    const healer = selected(); if (!healer || !healer.heal || S.busy || target.team !== 'p' || target.hp >= target.max || dist(healer, target) > 2) return;
+    S.busy = true; const amount = Math.min(healer.heal, target.max - target.hp); target.hp += amount;
+    floatEffect(target, `+${amount}`, 'heal'); sound('heal'); log(`${healer.name}, ${target.name}의 HP ${amount} 회복.`); renderUnits();
+    await delay(550); S.busy = false; finishAction();
+  }
+  async function showPhase(enemy = false) {
+    const banner = $('phaseBanner'); banner.classList.toggle('enemy', enemy);
+    banner.querySelector('span').textContent = enemy ? 'ENEMY PHASE' : 'PLAYER PHASE';
+    banner.querySelector('strong').textContent = enemy ? '적군의 차례' : `아군의 차례 · 턴 ${S.turn}`;
+    banner.classList.add('visible'); sound('phase'); await delay(950); banner.classList.remove('visible'); await delay(220);
+  }
+  async function enemyAction(e) {
+    if (e.hp <= 0 || !allies().length) return;
+    const near = allies().sort((a, b) => dist(e, a) - dist(e, b))[0];
+    if (e.id === 'guard' && dist(e, near) > 5) return;
+    const reach = reachable(e), options = stops(e, reach); let best = null;
+    for (const [x, y] of options) {
+      for (const t of allies()) {
+        if (!inRange(e, Math.abs(x - t.x) + Math.abs(y - t.y))) continue;
+        const stats = stat(e, t), score = Math.min(stats.damage, t.hp) * stats.hit / 100 + (stats.damage >= t.hp ? 40 : 0) + (t.lord ? 1 : 0) - reach.costs.get(keyOf(x, y)) * .1;
+        if (!best || score > best.score) best = { x, y, target: t, score };
+      }
+    }
+    if (best) {
+      S.focused = e.id; renderInspector(); await walk(e, pathTo(reach, best.x, best.y)); await delay(200); await battle(e, best.target);
+    } else if (e.mv && dist(e, near) <= 8) {
+      let target = [e.x, e.y], min = dist(e, near);
+      for (const [x, y] of options) {
+        const n = Math.abs(x - near.x) + Math.abs(y - near.y); if (n < min) { min = n; target = [x, y]; }
+      }
+      S.focused = e.id; renderInspector(); await walk(e, pathTo(reach, target[0], target[1]));
+    }
+  }
+  async function endTurn() {
+    if (S.busy || S.phase !== 'p' || S.over) return;
+    if (S.origin && selected()) { selected().done = true; S.origin = null; }
+    S.busy = true; S.phase = 'e'; S.mode = 'idle'; S.selected = null; S.target = null; S.reach = null; S.path = []; S.hover = null; S.threatFocus = null;
+    if (S.guide >= 3) setGuide(4);
+    log('적군 페이즈가 시작됩니다.'); renderAll();
+    if (window.innerWidth <= 760) $('mapStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    await showPhase(true);
+    for (const e of enemies()) { await enemyAction(e); if (checkEnd()) { S.busy = false; renderTurn(); return; } await delay(180); }
+    S.turn++; S.phase = 'p'; S.units.forEach(u => u.done = false); S.focused = getUnit('aren').hp > 0 ? 'aren' : allies()[0]?.id;
+    log(`턴 ${S.turn}, 아군 페이즈가 시작됩니다.`); renderAll(); await showPhase(); S.busy = false; renderAll(); saveGame();
+  }
+  function checkEnd() {
+    if (S.over) return true;
+    const won = getUnit('boss').hp <= 0, lost = getUnit('aren').hp <= 0;
+    if (!won && !lost) return false;
+    S.over = true; S.selected = null; S.mode = 'idle'; S.busy = false; S.origin = null;
+    if (won) log('아르델 성문을 되찾았습니다.');
+    else log('아렌이 쓰러졌습니다. 임무를 다시 준비하세요.');
+    safeWrite(SAVE_KEY, null); renderAll();
+    showModal(won ? '첫 번째 서약을 지키다' : '아직 끝나지 않은 이야기', won ? 'CHAPTER 01 · VICTORY' : 'CHAPTER 01 · DEFEAT', `<div class="result-intro"><div class="victory-emblem">${icon(won ? 'crown' : 'shield')}</div><h3>${won ? '아르델에 다시 평화가 찾아왔습니다.' : '아렌이 전투불능이 되었습니다.'}</h3><p>${won ? `${S.turn}턴 만에 첫 임무를 완수했습니다.<br>동료들과 함께 지켜낸 첫 번째 서약입니다.` : '수풀의 회피 보너스와 엘리안의 치유를 활용해<br>다시 한번 동료들과 함께 도전해 보세요.'}</p></div><div class="modal-actions"><button class="gold-button" data-modal-action="restart">${icon('reset')}다시 출격</button></div>`);
+    return true;
+  }
+  function toggleGrid() { S.grid = !S.grid; $('gridToggle').setAttribute('aria-pressed', S.grid); drawOverlay(); sound(); }
+  function toggleThreat() { S.threat = !S.threat; S.threatFocus = null; $('threatToggle').setAttribute('aria-pressed', S.threat); drawOverlay(); sound(); }
+  function clampPan() {
+    const r = $('mapStage').getBoundingClientRect(), keep = .35;
+    const lx = r.width * (.5 - keep + S.zoom / 2), ly = r.height * (.5 - keep + S.zoom / 2);
+    S.pan.x = Math.max(-lx, Math.min(lx, S.pan.x)); S.pan.y = Math.max(-ly, Math.min(ly, S.pan.y));
+  }
+  function applyTransform() { clampPan(); $('world').style.transform = `translate(${S.pan.x}px,${S.pan.y}px) scale(${S.zoom})`; $('zoomReset').textContent = `${Math.round(S.zoom * 100)}%`; $('zoomIn').disabled = S.zoom >= 1.8; $('zoomOut').disabled = S.zoom <= .8; placeActionMenu(); placeForecast(); }
+  function zoomBy(delta) { S.zoom = Math.max(.8, Math.min(1.8, Math.round((S.zoom + delta) * 10) / 10)); applyTransform(); }
+  function resetMap() { S.zoom = 1; S.pan = { x: 0, y: 0 }; applyTransform(); }
+
+  function showModal(title, eyebrow, html) {
+    $('modalTitle').textContent = title; $('modalEyebrow').textContent = eyebrow; $('modalBody').innerHTML = html;
+    if (!$('appModal').open) $('appModal').showModal(); $('modalBody').scrollTop = 0;
+  }
+  function closeModal() { $('appModal').close(); }
+  function codexCard(u, locked = false, formation = false) {
+    const model = getUnit(u.id) || u;
+    return `<button class="codex-card" data-${formation ? 'formation' : 'codex'}="${u.id}" aria-label="${u.name} ${formation ? '선택' : '카드 보기'}"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}"><h3>${u.name}</h3><p>${u.shortRole}</p><span class="codex-state">${formation ? model.hp <= 0 ? '전투불능' : `HP ${model.hp} / ${model.max} · ${model.done ? '행동 완료' : '출전 중'}` : 'ARDEL · Lv. 01'}</span></button>`;
+  }
+  function openPanel(name) {
+    if (name === 'battle') { closeModal(); $('mapStage').focus({ preventScroll: true }); return; }
+    if (name === 'guide') {
+      showModal('전술의 첫걸음', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">한 장의 카드가 한 명의 동료가 됩니다. 동료를 선택하고, 지형을 읽고, 당신만의 전술로 아르델의 성문을 되찾으세요.</p><div class="guide-grid">${[['grass','평지 · 자유로운 이동','이동력 1 소모. 드넓은 평야에서 동료를 전개하고, 적의 옆을 파고드세요.'],['tree','수풀 · 유리한 엄폐','이동력 2 소모. 회피 +20%. 기병은 이동력 3을 소모합니다.'],['waves','바다 · 자연의 경계','지상 유닛은 진입 불가. 비행 궁수 핀은 바다와 수풀을 이동력 1로 통과합니다.'],['castle','왕국 · 지켜야 할 서약','안뜰은 방어 +2, 회피 +15%. 성문은 방어 +3. 성벽은 통과할 수 없습니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 또는 치유 → 행동 완료</strong><br>동료를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆에 뜨는 메뉴에서 공격·스킬·아이템·대기 중 행동을 고르세요. 사거리 안에 적이 없으면 공격과 스킬은 회색으로 비활성화됩니다(치유사의 스킬 제외). 지도는 마우스로 드래그해 움직일 수 있습니다. 행동 전에는 우클릭이나 취소 버튼으로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 마법은 상대 방어의 절반을 무시합니다. 치명타 피해는 3배입니다.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>동료 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+    } else if (name === 'formation') {
+      showModal('함께 서약한 동료들', 'YOUR COMPANY · 03 COMPANIONS', `<p class="modal-intro">이번 임무에는 세 동료가 함께합니다. 전투 중에는 출전 편성을 바꿀 수 없지만, 카드를 선택해 해당 동료에게 바로 명령할 수 있습니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
+    } else if (name === 'codex') {
+      showModal('서약의 동료 도감', `COMPANION ARCHIVE · 03 / 03`, `<p class="modal-intro">세 동료의 카드를 눌러 자세히 살펴보세요.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
+    } else if (name === 'story') {
+      showModal('푸른 해안의 서약', 'THE CHRONICLES · CHAPTER 01', `<div class="story-quote">처음 쥔 검이 향해야 할 곳은<br>두려움이 아니라, 지켜야 할 사람들.</div><div class="story-section"><h3>아르델 왕국, 남부 해안</h3><p>왕국의 남쪽 관문이 산적단 ‘검은 송곳니’에게 점령당했습니다. 소식을 들은 신참 지휘관 아렌은 두 동료와 함께 여명의 바다를 건너 해안에 상륙합니다.</p><p>성문까지 이어진 길에는 깊은 수풀과 거친 적들이 기다리고 있습니다. 동료의 힘을 믿고, 첫 번째 서약을 지켜내세요.</p></div><div class="credits-note"><strong>제1장 임무</strong> · 산적 두목 검은 송곳니 처치<br>현재 제작된 플레이 구간은 제1장 전투입니다.</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+    } else if (name === 'settings') {
+      showModal('전장 설정', 'GAME SETTINGS', `<div class="setting-row"><div><h3>전투 효과음</h3><p>선택, 타격, 회복 시 작은 효과음을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="sound" aria-label="전투 효과음" aria-checked="${settings.sound}"></button></div><div class="setting-row"><div><h3>튜토리얼 힌트</h3><p>추천 이동 위치와 상황별 안내를 표시합니다.</p></div><button class="toggle-switch" role="switch" data-setting="tips" aria-label="튜토리얼 힌트" aria-checked="${settings.tips}"></button></div><div class="setting-row"><div><h3>전투 애니메이션</h3><p>페이즈 전환과 이동, 전투 연출을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="motion" aria-label="전투 애니메이션" aria-checked="${settings.motion}"></button></div><div class="credits-note">진행 상황은 현재 브라우저에 자동 저장됩니다.</div><div class="modal-actions"><button class="outline-button" data-modal-action="restart-confirm">${icon('reset')} 임무 재시작</button><button class="gold-button" data-modal-action="close">설정 완료</button></div>`);
+    } else if (name === 'credits') {
+      showModal('작은 타일, 커다란 이야기', 'ART & ASSET CREDITS', `<p class="modal-intro">요청하신 <a href="https://github.com/mizael107/2d-assets" target="_blank" rel="noopener noreferrer">mizael107/2d-assets</a> 저장소에서 실제 타일을 가져와 이번 해안 전장에 적용했습니다.</p><div class="credits-pack"><span>TERRAIN · TREES · KINGDOM</span><h3>Tiny Town — Kenney</h3><p>평지, 수풀과 나무, 민가, 성벽과 왕국 성문에 사용했습니다.<br>원본 16×16 타일을 조합하고 지도의 색상 팔레트를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://kenney.nl/assets/tiny-town" target="_blank" rel="noopener noreferrer">원작자 페이지</a><a href="assets/tiles/LICENSE-Tiny-Town.txt" target="_blank" rel="noopener noreferrer">CC0 라이선스</a></div></div><div class="credits-pack"><span>THE DAWN SEA</span><h3>Water, grass and sand — Demetrius</h3><p>같은 저장소의 ‘16×16 tileset: water, grass and sand’에서 바다 타일을 사용했습니다. 물 타일을 잘라 색상과 대비를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-16x16-tileset-water-grass-and-sand" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://opengameart.org/content/16x16-tileset-water-grass-and-sand" target="_blank" rel="noopener noreferrer">원작자 · CC0 표기</a></div></div><div class="credits-note">두 팩 모두 원작자 페이지에서 CC0 표기를 확인했습니다.<br>해안선, 길과 지형 배치, 작은 돛단배, UI는 이 프로토타입을 위해 별도로 제작했습니다. 캐릭터 일러스트는 사용자의 카드 폴더에 있는 일러스트 카드입니다. 유료 에셋이나 원작 게임의 이미지는 사용하지 않았습니다.</div>`);
+    } else if (name === 'log') {
+      showModal('해안의 전투 기록', `BATTLE JOURNAL · TURN ${String(S.turn).padStart(2,'0')}`, `<p class="modal-intro">가장 최근의 기록부터 표시합니다.</p>${S.logs.slice().reverse().map(l=>`<div class="log-entry"><span>TURN ${String(l.turn).padStart(2,'0')}</span><span>${l.msg}</span></div>`).join('')}`);
+    }
+  }
+  function showCard(id) {
+    const u = INITIAL_UNITS.find(u=>u.id===id); if (!u) return;
+    showModal(u.name, `COMPANION CARD · ${u.en}`, `<div style="display:flex;align-items:center;gap:22px"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}" style="width:43%;height:220px;object-fit:contain;background:radial-gradient(ellipse,#98a16619,transparent 70%)"><div><span class="eyebrow">ARDEL KINGDOM</span><h3 style="font-size:16px;margin-top:12px">${u.role}</h3><p style="margin-top:10px">${u.bio}</p></div></div><div class="unit-stats" style="padding-top:22px;border-top:1px solid #54624466"><div class="unit-stat"><span>생명력</span><b>${u.max}</b></div><div class="unit-stat"><span>${u.magic?'마력':'공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>방어</span><b>${u.def}</b></div><div class="unit-stat"><span>이동</span><b>${u.mv}</b></div></div><div class="credits-note">사거리 ${fmtRange(u)} · 속도 ${u.spd}${u.fly?' · 비행: 바다와 수풀을 자유롭게 통과':''}${u.magic?' · 마법: 방어의 절반을 무시':''}${u.heal?' · 치유: 2칸 내 동료의 HP 8 회복':''}</div><div class="modal-actions"><button class="outline-button" data-modal-action="codex">도감으로</button><button class="gold-button" data-formation="${u.id}">전장에서 선택 ${icon('arrow')}</button></div>`);
+  }
+  function restartConfirm() {
+    if (S.busy) return notify('현재 행동이 끝난 뒤 재시작할 수 있습니다.');
+    showModal('다시, 첫 번째 서약', 'RESTART CHAPTER', '<p>제1장의 전투 진행 상황을 초기화하고 처음부터 시작할까요?</p><div class="modal-actions"><button class="outline-button" data-modal-action="close">계속 플레이</button><button class="gold-button" data-modal-action="restart">처음부터 출격</button></div>');
+  }
+  function restart() {
+    if (S.busy) return;
+    S = freshState(); safeWrite(SAVE_KEY, null); $('gridToggle').setAttribute('aria-pressed','false'); $('threatToggle').setAttribute('aria-pressed','false');
+    $('lastLog').textContent = '해안에 상륙했습니다.'; closeModal(); resetMap(); renderAll(); saveGame(); notify('제1장 · 푸른 해안의 서약을 다시 시작합니다.');
+  }
+
+  $('world').addEventListener('click', event => {
+    if (event.target.closest('#actionMenu')) return;
+    if (performance.now() < suppressClickUntil || S.busy || S.phase !== 'p' || S.over) return;
+    const node = event.target.closest('[data-unit]'), point = node ? (()=>{const u=getUnit(node.dataset.unit);return [u.x,u.y]})() : cellFromEvent(event);
+    const [x,y] = point; if (!inBounds(x,y)) return;
+    const occupant = at(x,y), u = selected();
+    if (S.mode==='attack' && occupant?.team==='e' && u && inRange(u,dist(u,occupant))) {
+      if (event.pointerType==='touch' && S.previewId!==occupant.id) { S.previewId=occupant.id; renderPreview(); drawOverlay(); return; }
+      S.target=occupant.id; confirmAttack(); return;
+    }
+    if (S.mode==='attack' && occupant?.team==='e') { notify('사거리 밖의 적입니다. 사거리 안의 적을 선택하세요.'); return; }
+    if (S.mode==='heal' && occupant?.team==='p') { healUnit(occupant); return; }
+    if (occupant?.team==='p') {
+      if (S.mode==='move' && occupant.id===S.selected) moveTo(x,y);
+      else selectUnit(occupant.id,true);
+      return;
+    }
+    if (occupant?.team==='e') { focusEnemy(occupant.id);return; }
+    if (S.mode==='move' && u && S.reach?.costs.has(keyOf(x,y))) { moveTo(x,y);return; }
+    const t=terrainAt(x,y);inspectTerrain(x,y);
+    if (S.mode==='action') notify('캐릭터 옆 메뉴에서 행동을 선택하세요. 우클릭으로 이동을 취소할 수 있습니다.');
+    else if (t.move==='불가') notify(t.desc);
+    else if (S.mode==='move') notify('이동 범위 밖입니다. 파란 칸 또는 주황 칸을 선택하세요.');
+    else if (S.mode==='attack') notify('공격할 적을 선택하세요. 우클릭 또는 Esc로 돌아갑니다.');
+  });
+  $('world').addEventListener('mousemove', event => {
+    if (panDrag?.active) return;
+    const [x,y]=cellFromEvent(event); if (!inBounds(x,y)) return;
+    if (S.hover && S.hover[0]===x && S.hover[1]===y) return;
+    S.hover=[x,y];inspectTerrain(x,y);S.path=[];updatePreview(x,y);
+    if (S.mode==='move' && S.reach?.costs.has(keyOf(x,y)) && (!at(x,y)||at(x,y).id===S.selected)) S.path=pathTo(S.reach,x,y);
+    drawOverlay();
+  });
+  $('mapStage').addEventListener('mouseleave',()=>{ S.hover=null;S.path=[];S.previewId=null;renderPreview();drawOverlay(); });
+  $('mapStage').addEventListener('contextmenu',event=>{event.preventDefault();cancelAction();});
+  $('partyRoster').addEventListener('click',event=>{const card=event.target.closest('[data-ally]');if(card)selectUnit(card.dataset.ally,true);});
+  $('endTurn').onclick=endTurn;
+  $('actionMenu').addEventListener('click',event=>{event.stopPropagation();const b=event.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(a==='attack')menuAttack();else if(a==='skill')menuSkill();else if(a==='item')menuItem();else if(a==='wait')finishAction();else if(a==='cancel')cancelAction();});
+  $('gridToggle').onclick=toggleGrid; $('threatToggle').onclick=toggleThreat;
+  $('zoomIn').onclick=()=>zoomBy(.1); $('zoomOut').onclick=()=>zoomBy(-.1); $('zoomReset').onclick=resetMap;
+  $('focusMap').onclick=()=>{resetMap();notify('전장 지도를 원래 위치로 되돌렸습니다.');};
+  $('tutorialCue').onclick=()=>{
+    if(S.busy||S.over)return;
+    if(S.guide===0){selectUnit('aren');$('guideMarker').classList.add('emphasis');setTimeout(()=>$('guideMarker').classList.remove('emphasis'),2500);notify('아렌을 금빛 칸(J · 08)으로 이동하세요.');}
+    else if(S.guide===1||S.guide===2){const u=selected();if(u&&targets(u).length)enterAttack();else notify('동료를 이동시켜 적을 사거리 안에 넣으세요.');}
+    else if(S.guide===3){const next=allies().find(u=>!u.done&&u.id!=='aren');if(next)selectUnit(next.id,true);else notify('턴 종료를 누르면 적군의 차례가 됩니다.');}
+    else {focusEnemy('boss');S.threatFocus='boss';drawOverlay();notify('북동쪽 왕국 성문을 지키는 검은 송곳니가 목표입니다.');}
+    if(window.innerWidth<=760)$('mapStage').scrollIntoView({behavior:'smooth',block:'center'});
+  };
+  document.querySelectorAll('[data-panel]').forEach(button=>button.addEventListener('click',()=>openPanel(button.dataset.panel)));
+  $('closeModal').onclick=closeModal;
+  $('appModal').addEventListener('click',event=>{if(event.target===$('appModal')){const r=$('appModal').getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeModal();}});
+  $('modalBody').addEventListener('click',event=>{
+    const action=event.target.closest('[data-modal-action]')?.dataset.modalAction;
+    if(action==='close')closeModal();else if(action==='codex')openPanel('codex');else if(action==='restart-confirm')restartConfirm();else if(action==='restart')restart();
+    const formation=event.target.closest('[data-formation]');if(formation){closeModal();selectUnit(formation.dataset.formation,true);if(window.innerWidth<=760)$('mapStage').scrollIntoView({behavior:'smooth',block:'center'});}
+    const card=event.target.closest('[data-codex]');if(card)showCard(card.dataset.codex);
+    const setting=event.target.closest('[data-setting]');if(setting){const key=setting.dataset.setting;settings[key]=!settings[key];setting.setAttribute('aria-checked',settings[key]);safeWrite(SETTINGS_KEY,settings);renderTutorial();if(key==='sound')sound();}
+  });
+  document.addEventListener('keydown',event=>{
+    if($('appModal').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+    if(event.key==='Escape'){event.preventDefault();cancelAction();return;}
+    if(event.code==='Space'){event.preventDefault();endTurn();return;}
+    if(event.key.toLowerCase()==='g'){toggleGrid();return;}
+    if(event.key.toLowerCase()==='v'){toggleThreat();return;}
+    if(/^[1-9]$/.test(event.key)&&Number(event.key)<=ALLY_IDS.length){event.preventDefault();selectUnit(ALLY_IDS[Number(event.key)-1],true);return;}
+    const direction={w:[0,26],a:[26,0],s:[0,-26],d:[-26,0],ArrowUp:[0,26],ArrowLeft:[26,0],ArrowDown:[0,-26],ArrowRight:[-26,0]}[event.key];
+    if(direction){event.preventDefault();S.pan.x+=direction[0];S.pan.y+=direction[1];applyTransform();}
+  });
+  $('mapStage').addEventListener('wheel',event=>{event.preventDefault();zoomBy(event.deltaY>0?-.1:.1);},{passive:false});
+  $('mapStage').addEventListener('pointerdown',event=>{
+    if((event.button===0||event.button===1)&&!event.target.closest('.map-toggle-group,.map-focus-button,.action-pop')){if(event.button===1)event.preventDefault();panDrag={x:event.clientX,y:event.clientY,px:S.pan.x,py:S.pan.y,active:false,id:event.pointerId};}
+  });
+  $('mapStage').addEventListener('pointermove',event=>{
+    if(!panDrag)return;const dx=event.clientX-panDrag.x,dy=event.clientY-panDrag.y;
+    if(panDrag.active||Math.abs(dx)+Math.abs(dy)>6){panDrag.active=true;$('mapStage').classList.add('is-panning');$('mapStage').setPointerCapture(event.pointerId);S.pan.x=panDrag.px+dx;S.pan.y=panDrag.py+dy;applyTransform();}
+  });
+  const stopDrag=()=>{if(panDrag?.active)suppressClickUntil=performance.now()+200;panDrag=null;$('mapStage').classList.remove('is-panning');};
+  $('mapStage').addEventListener('pointerup',stopDrag);$('mapStage').addEventListener('pointercancel',stopDrag);
+  window.addEventListener('beforeunload',saveGame);
+  const art=document.querySelector('.map-art');const artReady=()=>$('mapLoading').classList.add('loaded');if(art.complete)artReady();else art.addEventListener('load',artReady,{once:true});
+  renderAll();inspectTerrain(6,7);applyTransform();
+  if(saved && saved.version===2 && !saved.over)setTimeout(()=>notify('저장된 제1장 전투를 이어서 진행합니다.'),800);
+  // A small, read-only inspection surface for local, automated gameplay checks.
+  window.Oathbound = { getState:()=>structuredClone({...S,reach:null}), terrain:MAP.slice(), select:selectUnit };
+})();
