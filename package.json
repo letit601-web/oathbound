@@ -1,0 +1,14 @@
+{
+  "name": "oathbound",
+  "private": true,
+  "version": "0.3.0",
+  "description": "OATHBOUND — static HTML/CSS/JS SRPG prototype, chapter 01 '바람의 평원'",
+  "scripts": {
+    "serve": "python3 -m http.server 8788 --bind 127.0.0.1",
+    "qa": "node qa/check_game.mjs"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.0",
+    "puppeteer-core": "^26.0.0"
+  }
+}
