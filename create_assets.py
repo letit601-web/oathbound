@@ -185,23 +185,37 @@ im.resize((1152,640),Image.Resampling.NEAREST).save(A/'references/plains-map-pre
 print('Map:','\n'.join(terrain))
 # Original, vector-illustrated character busts: no external character artwork.
 characters={
+ # 촉한 (아군)
+ 'liubei':dict(hair='#4a4038',hairlight='#7c6d5c',skin='#e0bf98',shadow='#b8916f',cloak='#2f5a45',coat='#7d9a76',accent='#d8c076',eyes='#4f6046',style='lord'),
+ 'guanyu':dict(hair='#3c3a36',hairlight='#6b665c',skin='#cf9a76',shadow='#a56a4c',cloak='#33584a',coat='#6d8a6a',accent='#c8ab63',eyes='#4b4436',style='beard'),
+ 'zhangfei':dict(hair='#2f2b28',hairlight='#575049',skin='#c08a62',shadow='#8f5d3f',cloak='#4a3b2f',coat='#7c6a4e',accent='#b99a5c',eyes='#463a2c',style='beard'),
+ # 아군 NPC
+ 'yuyan':dict(hair='#b9b3a4',hairlight='#e3ddcb',skin='#dcc3a4',shadow='#b79b82',cloak='#4a4a5e',coat='#9a99a2',accent='#cdbd8b',eyes='#5f5b4c',style='elder'),
+ # 황건적
+ 'zheng':dict(hair='#4d3a2c',hairlight='#7d6147',skin='#c8a07c',shadow='#9a7354',cloak='#6f5636',coat='#9a8459',accent='#c2a86b',eyes='#514533',style='beard'),
+ 'deng':dict(hair='#41362e',hairlight='#6c5b48',skin='#bf9871',shadow='#926a4f',cloak='#6a5236',coat='#8f7d5a',accent='#bba068',eyes='#4d4234',style='short'),
+ 'bandit':dict(hair='#594636',hairlight='#846b50',skin='#b78c66',shadow='#8d6549',cloak='#7a5230',coat='#a08a5c',accent='#d4b25e',eyes='#53452f',style='short'),
+ 'bandit-archer':dict(hair='#5b4938',hairlight='#8a7054',skin='#b98f6b',shadow='#90694d',cloak='#6f4c2e',coat='#a58f60',accent='#cbaa58',eyes='#544630',style='short'),
+ # 색만 바꾼 구 초상화(이전 세이브 호환용)
  'aren':dict(hair='#aea998',hairlight='#d4c9ae',skin='#ddba96',shadow='#b48872',cloak='#374f60',coat='#849297',accent='#d4b26b',eyes='#5a694f',style='short'),
- 'bram':dict(hair='#674e3c',hairlight='#98785a',skin='#bf9575',shadow='#926e56',cloak='#364c44',coat='#82908c',accent='#b7aa7f',eyes='#534a35',style='beard'),
- 'sera':dict(hair='#a65f3d',hairlight='#d18c55',skin='#e2bd9c',shadow='#bb8e75',cloak='#6a7357',coat='#c4bf9c',accent='#c8a266',eyes='#69744a',style='long'),
- 'iris':dict(hair='#454054',hairlight='#777087',skin='#d9bbaa',shadow='#b18e8c',cloak='#4e4666',coat='#6a647b',accent='#c2ad83',eyes='#786189',style='mage'),
- 'fin':dict(hair='#bcaa70',hairlight='#e1cc91',skin='#d6bb95',shadow='#ae9273',cloak='#455d46',coat='#7b8a5b',accent='#c6b273',eyes='#536d53',style='hood'),
- 'elian':dict(hair='#d8d1b7',hairlight='#f0e6cd',skin='#e4c8a6',shadow='#bba48c',cloak='#628a83',coat='#d3ceab',accent='#c0a35f',eyes='#5d8580',style='cleric'),
- 'enemy':dict(hair='#564636',hairlight='#7c6350',skin='#b58c6b',shadow='#92654e',cloak='#77473c',coat='#645f50',accent='#b18b62',eyes='#514738',style='beard'),
  'boss':dict(hair='#49453c',hairlight='#716a56',skin='#c09b7a',shadow='#926d58',cloak='#824a3e',coat='#6b7269',accent='#b4a16f',eyes='#64533a',style='boss'),
- 'lumi':dict(hair='#c5c1d1',hairlight='#eeebef',skin='#ddc2b0',shadow='#b69b9a',cloak='#777895',coat='#c8c3d3',accent='#d5c49a',eyes='#7777a0',style='cleric')
 }
 for name,c in characters.items():
+ turban='';lordcap='';elderbeard=''
  h,hl,sk,ss,cl,co,ac,ey=[c[k] for k in ['hair','hairlight','skin','shadow','cloak','coat','accent','eyes']]
- style=c['style'];female=style in ('long','mage','cleric');jaw='M83 77 Q84 55 120 54 Q156 55 158 82 L152 124 Q143 147 122 155 Q101 147 89 129Z' if female else 'M81 80 Q83 54 119 53 Q155 53 160 83 L154 126 L140 147 L119 157 L97 143 L84 125Z'
+ style=c['style'];female=style in ('long','mage','cleric','elder');jaw='M83 77 Q84 55 120 54 Q156 55 158 82 L152 124 Q143 147 122 155 Q101 147 89 129Z' if female else 'M81 80 Q83 54 119 53 Q155 53 160 83 L154 126 L140 147 L119 157 L97 143 L84 125Z'
  backhair=''
  if style in ('long','mage','cleric'):backhair=f'<path d="M77 91 Q66 44 115 34 Q167 29 171 87 L183 198 Q139 211 72 194Z" fill="{h}" stroke="#293331" stroke-width="3"/><path d="M159 92 Q168 140 161 186" fill="none" stroke="{hl}" stroke-opacity=".5" stroke-width="4"/>'
  if style=='long':backhair+=f'<path d="M159 71 Q194 68 183 115 Q175 144 190 161 Q164 149 167 121Z" fill="{h}" stroke="#293331" stroke-width="3"/>'
+ if name.startswith(('bandit','zheng','deng')):
+  turban=f'<path d="M74 84 Q86 40 120 38 Q157 39 168 82 L164 96 Q120 78 78 96Z" fill="#d8bb62" stroke="#7d6631" stroke-width="3"/><path d="M84 74 Q118 52 158 74" fill="none" stroke="#f0dda0" stroke-width="2" opacity=".6"/>'
+ if style=='lord':
+  lordcap=f'<path d="M86 62 Q94 34 120 33 Q147 34 156 62 L150 74 Q120 62 92 74Z" fill="{ac}" stroke="#6f6438" stroke-width="3"/><path d="M120 33 L120 21" stroke="#6f6438" stroke-width="3"/><circle cx="120" cy="20" r="3.4" fill="#e7d59a"/>'
+ if style=='elder':
+  elderbeard=f'<path d="M90 116 Q120 128 150 115 L152 150 Q136 182 120 190 Q104 181 88 150Z" fill="#d6d0bd" stroke="#8d8874" stroke-width="2"/>'
  hairpath={
+  'lord':'M83 96 L76 70 L94 62 L96 44 L118 52 L133 38 L146 52 L164 50 L163 70 L172 80 L158 92 L152 112 L143 90 L137 70 L120 84 L111 66 L97 88 L88 106Z',
+  'elder':'M80 100 L76 76 Q84 52 118 48 Q154 49 162 78 L158 104 L148 88 L142 70 Q122 80 92 82 L88 104Z',
   'short':'M78 98 L72 72 L84 76 L80 56 L99 60 L102 40 L116 49 L131 34 L139 49 L157 44 L157 60 L171 66 L160 84 L155 111 L145 90 L144 72 L129 83 L132 62 L111 83 L113 66 L93 90 L88 109Z',
   'beard':'M79 100 L74 74 L82 57 L101 45 L126 44 L151 54 L163 74 L158 106 L147 86 L142 68 L112 73 L94 67 L91 97Z',
   'long':'M78 101 Q69 65 92 46 Q111 31 137 44 Q168 45 164 88 L156 116 L147 92 L141 66 Q122 84 90 84 L85 110Z',
@@ -210,6 +224,8 @@ for name,c in characters.items():
   'cleric':'M79 100 Q68 61 98 44 Q128 29 154 51 Q166 65 160 103 L151 112 L145 71 Q136 83 119 87 L121 65 L96 87 L90 111Z',
   'boss':'M74 111 L68 84 L80 56 L101 42 L139 41 L159 53 L171 77 L165 117 L150 99 L144 67 L125 79 L128 58 L93 85 L87 117Z'}[style]
  beard=f'<path d="M87 113 L98 126 L108 123 L120 127 L133 123 L148 114 L150 133 L138 157 L122 169 L103 155 L90 137Z" fill="{h}"/><path d="M105 136 Q119 143 134 136" fill="none" stroke="{hl}" stroke-width="1.5"/>' if style in ('beard','boss') else ''
+ if name=='guanyu':
+  beard=f'<path d="M90 112 L101 124 L110 122 L120 126 L132 122 L146 113 L149 138 L142 166 L126 196 L112 196 L100 170 L92 140Z" fill="{h}" stroke="#2f2b26" stroke-width="2"/><path d="M114 140 Q124 150 138 142" fill="none" stroke="{hl}" stroke-width="1.6"/>'
  hood=f'<path d="M67 164 Q49 101 71 61 Q112 5 163 51 Q197 88 174 166 L155 139 Q175 70 139 52 Q102 33 78 76 Q69 110 91 144Z" fill="{cl}" stroke="#293b31" stroke-width="4"/><path d="M70 136 Q50 91 81 57" fill="none" stroke="#94a37c" stroke-width="3" opacity=".5"/>' if style=='hood' else ''
  scar='<path d="M143 94 L132 122" stroke="#865447" stroke-width="2.2"/>' if style=='boss' else ''
  jewel='<path d="M118 192 L124 202 L118 213 L112 202Z" fill="#a9cfbe" stroke="#cabc83" stroke-width="2"/>' if style in ('mage','cleric') else f'<circle cx="91" cy="191" r="6" fill="{ac}"/><path d="M86 190 L96 190 M91 186 L91 196" stroke="#706746"/>'
@@ -234,8 +250,9 @@ for name,c in characters.items():
  <circle cx="104" cy="107" r=".9" fill="#fff0cc"/><circle cx="141" cy="107" r=".9" fill="#fff0cc"/>
  <path d="M121 106 L118 123 L125 124" fill="none" stroke="{ss}" stroke-width="2" stroke-linecap="round"/>
  <path d="M110 136 Q120 139 132 134" fill="none" stroke="#8e6a58" stroke-width="2" stroke-linecap="round"/>
- {beard}{scar}
+ {beard}{elderbeard}{scar}
  <path d="{hairpath}" fill="{h}" stroke="#323d35" stroke-width="2.5" stroke-linejoin="round"/>
+ {turban}{lordcap}
  <path d="M88 73 Q105 51 126 51 M99 65 Q122 48 142 54 M141 60 L152 76" fill="none" stroke="{hl}" stroke-width="3" opacity=".65" stroke-linecap="round"/>
  {hood}
  <path d="M89 163 Q113 179 146 163 L153 183 L125 201 L92 187 L80 180Z" fill="{ac}" stroke="#6e6d4f" stroke-width="2"/>
