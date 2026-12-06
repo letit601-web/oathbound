@@ -38,8 +38,8 @@
     U('guanyu', '관우', 'GUAN YU', '의절의 기병', 'horse', 26, 10, 5, 8, 5, [1, 1], 2, 8, { portrait: 'guanyu', mounted: true, shortRole: '기병', level: 3, bio: '청룡언월도를 든 기병. 긴 수염과 붉은 얼굴로 적진을 가른다.' }),
     U('zhangfei', '장비', 'ZHANG FEI', '맹렬한 창병', 'skill', 32, 11, 3, 5, 4, [1, 1], 4, 8, { portrait: 'zhangfei', shortRole: '창병', level: 3, bio: '장팔사모를 휘두르는 맹장. 성난 고함 한 번에 적의 진형이 무너진다.' }),
     // 아군 지원 (NPC)
-    U('luzhi', '노식', 'LU ZHI', '학식의 힐러 · 아군 지원', 'heart', 20, 4, 3, 6, 4, [1, 1], 2, 6, { portrait: 'luzhi', npc: true, heal: 10, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노련한 지휘관. 황건적 토벌군의 후방에서 부상병을 돌본다.' }),
-    U('gongsun', '공손찬', 'GONGSUN ZAN', '백마의 기병 · 아군 지원', 'horse', 28, 9, 4, 9, 6, [1, 1], 4, 6, { portrait: 'gongsun', npc: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 이끄는 유주 최강의 기병. 노식의 휘하로 광종성에 합류했다.' }),
+    U('luzhi', '노식', 'LU ZHI', '학식의 힐러', 'heart', 20, 4, 3, 6, 4, [1, 1], 2, 6, { portrait: 'luzhi', support: true, heal: 10, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노련한 지휘관. 황건적 토벌군의 후방에서 부상병을 돌본다.' }),
+    U('gongsun', '공손찬', 'GONGSUN ZAN', '백마의 기병', 'horse', 28, 9, 4, 9, 6, [1, 1], 4, 6, { portrait: 'gongsun', support: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 이끄는 유주 최강의 기병. 노식의 휘하로 광종성에 합류했다.' }),
     // 황건적 본대
     U('jiao', '장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 34, 10, 5, 7, 4, [1, 2], 15, 4, { team: 'e', portrait: 'jiao', magic: true, level: 8, shortRole: '대현량사' }),
     U('liang', '장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 32, 9, 6, 6, 0, [1, 2], 14, 6, { team: 'e', portrait: 'liang', boss: true, level: 7, shortRole: '인공장군' }),
@@ -49,24 +49,23 @@
     U('elite2', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'bow', 22, 8, 3, 6, 4, [2, 2], 9, 3, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
     U('elite3', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 24, 8, 5, 5, 4, [1, 1], 8, 7, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' })
   ];
-  // 도원결의: 유비·관우·장비 세 형제가 출격하고, 유주 태수 유언이 아군 NPC로 함께 섭니다.
+  // 광종성: 유비·관우·장비 + 노식·공손찬, 다섯 장수 모두 조작 가능. (예전 NPC 자동 행동 헬퍼는 미사용 상태로 남겨 둡니다.)
   const RESERVE_IDS = [];
   const INITIAL_UNITS = ALL_UNITS.filter(u => !RESERVE_IDS.includes(u.id));
-  // 출격 3명만 명령 대상. 노식·공손찬은 아군 지원 NPC라 매 턴 스스로 행동합니다.
+  // 5명 전원 명령 대상. (예전 아군 지원 NPC 자동 행동 함수는 남겨 두되 npc 유닛이 없으면 동작하지 않습니다.)
   const ALLY_IDS = INITIAL_UNITS.filter(u => u.team === 'p' && !u.npc).map(u => u.id);
-  const PARTY_IDS = ['liubei', 'guanyu', 'zhangfei'];
-  const GUEST_IDS = ['luzhi', 'gongsun'];   // 아군 지원 NPC
+  const PARTY_IDS = ['liubei', 'guanyu', 'zhangfei', 'luzhi', 'gongsun'];   // 5인 출격 전원 조작 가능
   const BOSS_IDS = ['bao', 'liang'];         // 둘 다 격파해야 승리
   const DEFEAT_IDS = ['liubei'];             // 유비 전투불능 시 패배
-  const SAVE_KEY = 'oathbound_sanguo_v2', SETTINGS_KEY = 'oathbound_settings_v3';
+  const SAVE_KEY = 'oathbound_sanguo_v3', SETTINGS_KEY = 'oathbound_settings_v3';
   const safeRead = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch { return fallback; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let settings = { sound: false, tips: true, motion: true, ...safeRead(SETTINGS_KEY, {}) };
   const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'liubei', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false, logs: [{ turn: 1, msg: '광종성 아래에 당도했습니다. 황건적 본대가 성문을 굳게 닫고 있습니다.' }] });
   let S = freshState();
   const saved = safeRead(SAVE_KEY, null);
-  if (saved && saved.version === 5 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && MAP[u.y][u.x] !== '#') && !saved.over) {
-    S.units = saved.units.map(u => ({ ...u, level: Number.isFinite(u.level) ? u.level : 1, exp: Number.isFinite(u.exp) ? u.exp : 0, gains: u.gains || {} }));
+  if (saved && saved.version === 6 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && !['#','D'].includes(MAP[u.y][u.x])) && !saved.over) {
+    S.units = saved.units.map(u => ({ ...u, npc: false, level: Number.isFinite(u.level) ? u.level : 1, exp: Number.isFinite(u.exp) ? u.exp : 0, gains: u.gains || {} }));
     S.turn = saved.turn || 1; S.logs = saved.logs || S.logs;
   }
   const canvas = $('tacticalOverlay'), ctx = canvas.getContext('2d'); ctx.scale(2, 2);
@@ -93,7 +92,7 @@
 
   function saveGame() {
     if (S.phase !== 'p' || S.busy) return;
-    safeWrite(SAVE_KEY, { version: 5, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
+    safeWrite(SAVE_KEY, { version: 6, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
   }
   function notify(message) {
     const t = $('toast'); t.querySelector('span').textContent = message; t.classList.add('visible');
@@ -171,9 +170,12 @@
     clearTimeout(levelBannerTimer); levelBannerTimer = setTimeout(() => banner.classList.remove('visible'), 2600);
   }
   function terrainAt(x, y) { return TERRAIN[MAP[y]?.[x]] || TERRAIN['.']; }
+  // 성벽은 성문으로만 통과할 수 있습니다. 벽 타일('D')은 어떤 방식으로도 넘을 수 없습니다.
+  const isWall = (x, y) => MAP[y]?.[x] === 'D';
+  const isClosedTile = (x, y) => { const t = MAP[y]?.[x]; return t === 'D' || t === '#'; };
   function moveCost(u, x, y) {
     const t = MAP[y][x];
-    if (t === '#') return Infinity;
+    if (t === '#' || t === 'D') return Infinity;   // 수림과 성벽은 통과 불가 (성문은 'g')
     if (t === 'w') return u.mounted ? Infinity : 3;   // 해자는 기병이 건널 수 없다
     if (t === 'f') return u.mounted ? 3 : 2;
     return 1;
@@ -193,7 +195,7 @@
     }
     return { costs, prev };
   }
-  function stops(u, reach) { return [...reach.costs.keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => MAP[y][x] !== '#' && (!at(x, y) || at(x, y).id === u.id)); }
+  function stops(u, reach) { return [...reach.costs.keys()].map(k => k.split(',').map(Number)).filter(([x, y]) => !isClosedTile(x, y) && (!at(x, y) || at(x, y).id === u.id)); }
   function pathTo(reach, x, y) { const path = []; let key = keyOf(x, y); while (key) { path.unshift(key.split(',').map(Number)); key = reach.prev.get(key); } return path; }
   function targets(u) { return enemies().filter(e => inRange(u, dist(u, e))); }
   function healRange(u) { return u.healRange || 1; }
@@ -227,7 +229,7 @@
     const ready = allyFighters().filter(u => !u.done).length;
     $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS.length}</i>${npcAllies().length ? `<em class="party-support">+지원 ${npcAllies().length}</em>` : ''}`;
     $('readyCount').textContent = `${ready}명 행동 가능`;
-    $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '황건적이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 형제가 ${ready}명 있습니다.` : '세 형제가 모두 행동을 마쳤습니다.'}`;
+    $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '황건적이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 아군이 ${ready}명 있습니다.` : '다섯 장수가 모두 행동을 마쳤습니다.'}`;
   }
   function stat(a, d) {
     const terrain = terrainAt(d.x, d.y), armor = d.def + terrain.def;
@@ -268,7 +270,7 @@
     const healMode = isActing && S.mode === 'heal';
     panel.className = `unit-panel panel${forecasting ? ' has-forecast' : ''}`;
     const place = terrainAt(u.x, u.y);
-    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.npc ? 'ALLIED SUPPORT' : 'SWORN BROTHERS') : 'YELLOW TURBAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' && !u.npc ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
+    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.support ? 'ALLIED SUPPORT' : 'SWORN BROTHERS') : 'YELLOW TURBAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
     // 행동 메뉴(공격/스킬/아이템/대기)는 지도 위 캐릭터 옆 창(#actionMenu)에서 처리합니다.
     if ($('cancelAction')) $('cancelAction').onclick = cancelAction;
     if ($('confirmAttack')) $('confirmAttack').onclick = confirmAttack;
@@ -353,7 +355,7 @@
     for (const [x, y] of stops(e, r)) {
       for (let dy = -e.range[1]; dy <= e.range[1]; dy++) for (let dx = -e.range[1]; dx <= e.range[1]; dx++) {
         if (!inRange(e, Math.abs(dx) + Math.abs(dy)) || !inBounds(x + dx, y + dy)) continue;
-        if (MAP[y + dy][x + dx] !== '#' && MAP[y][x] !== '#') cells.add(keyOf(x + dx, y + dy));
+        if (!isClosedTile(x + dx, y + dy) && !isClosedTile(x, y)) cells.add(keyOf(x + dx, y + dy));
       }
     }
     return cells;
@@ -375,6 +377,7 @@
       const danger = S.moveThreat || new Set();
       for (const [x, y] of stops(u, S.reach)) {
         if (x === u.x && y === u.y) continue;
+        if (isWall(x, y)) continue;                       // 성벽 위는 이동 칸으로 보여주지 않는다
         if (danger.has(keyOf(x, y))) drawCell(x, y, '#f0892a5c', '#ffbe7ae0');
         else drawCell(x, y, '#3f8fe058', '#a9d2ffb8');
       }
@@ -383,7 +386,7 @@
     if (u && ['attack', 'forecast', 'heal'].includes(S.mode)) {
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         const n = Math.abs(x - u.x) + Math.abs(y - u.y);
-        if ((S.mode === 'heal' ? n <= healRange(u) : inRange(u, n)) && MAP[y][x] !== '#' && MAP[y][x] !== 'f') drawCell(x, y, S.mode === 'heal' ? '#96c88d30' : '#b5553635', S.mode === 'heal' ? '#d1e3b966' : '#ffd4a86b');
+        if ((S.mode === 'heal' ? n <= healRange(u) : inRange(u, n)) && !isClosedTile(x, y) && MAP[y][x] !== 'f') drawCell(x, y, S.mode === 'heal' ? '#96c88d30' : '#b5553635', S.mode === 'heal' ? '#d1e3b966' : '#ffd4a86b');
       }
     }
     if (S.path.length > 1 && S.mode === 'move') {
@@ -406,7 +409,7 @@
   }
   function selectUnit(id, announce = false) {
     const u = getUnit(id); if (!u || S.busy) return;
-    if (u.npc) { S.focused = id; notify(`${u.name}은(는) 아군 지원으로 참전해 매 턴 스스로 움직입니다.`); renderInspector(); return; }
+    if (u.npc) { S.focused = id; notify(`${u.name}은(는) 아군 지원 부대로 참전합니다.`); renderInspector(); return; }
     if (S.phase !== 'p') { notify('적군 페이즈가 끝날 때까지 기다려 주세요.'); return; }
     if (S.origin && S.selected !== id) undoMovement();
     S.focused = id; S.target = null; S.path = []; S.threatFocus = null;
@@ -431,10 +434,14 @@
     return [Math.floor((event.clientX - r.left) / r.width * MW), Math.floor((event.clientY - r.top) / r.height * MH)];
   }
   async function walk(u, path) {
-    for (const [x, y] of path.slice(1)) { u.x = x; u.y = y; renderUnits(); await delay(130); }
+    for (const [x, y] of path.slice(1)) {
+      if (isClosedTile(x, y)) break;   // 성벽·수림 타일은 절대 밟지 않는다
+      u.x = x; u.y = y; renderUnits(); await delay(130);
+    }
   }
   async function moveTo(x, y) {
     const u = selected(); if (!u || !S.reach || !S.reach.costs.has(keyOf(x, y))) return;
+    if (isClosedTile(x, y)) { notify('성벽과 수림은 지나갈 수 없습니다. 성문으로만 성 안에 들어갈 수 있습니다.'); return; }
     if (at(x, y) && at(x, y).id !== u.id) { notify('다른 유닛이 있는 칸에는 멈출 수 없습니다.'); return; }
     S.origin = { x: u.x, y: u.y }; S.busy = true;
     const path = pathTo(S.reach, x, y); S.path = []; S.hover = null; renderTurn(); drawOverlay();
@@ -467,11 +474,11 @@
     log(`${u.name}, 행동을 마쳤습니다.`); renderAll(); saveGame();
     autoEndTurn();
   }
-  // 세 형제가 모두 행동을 마치면 잠시 뒤 자동으로 턴을 종료합니다(수동 턴 종료도 그대로 가능).
+  // 다섯 장수가 모두 행동을 마치면 잠시 뒤 자동으로 턴을 종료합니다(수동 턴 종료도 그대로 가능).
   function autoEndTurn() {
     const ready = () => !S.over && S.phase === 'p' && !S.busy && allyFighters().length > 0 && allyFighters().every(a => a.done);
     if (!ready()) return;
-    notify('세 형제가 모두 행동을 마쳤습니다. 지원 부대가 움직인 뒤 황건적 차례로 넘어갑니다.');
+    notify('다섯 장수가 모두 행동을 마쳤습니다. 잠시 뒤 자동으로 턴을 종료합니다.');
     setTimeout(() => { if (ready()) endTurn(); }, 900);
   }
   function floatEffect(u, text, type = '') {
@@ -618,7 +625,7 @@
     for (const e of enemies()) { await enemyAction(e); if (checkEnd()) { S.busy = false; renderTurn(); return; } await delay(180); }
     S.turn++; S.phase = 'p'; S.units.forEach(u => u.done = false); S.focused = getUnit('liubei').hp > 0 ? 'liubei' : allyFighters()[0]?.id;
     log(`턴 ${S.turn}, 의병의 페이즈가 시작됩니다.`); renderAll(); await showPhase();
-    if (npcAllies().length) notify('노식과 공손찬이 지원 사격과 치유로 대열을 정비합니다.');
+    if (npcAllies().length) notify('아군 지원 부대가 대열을 정비합니다.');
     await runNpcPhase();
     S.busy = false; renderAll(); saveGame();
   }
@@ -651,16 +658,16 @@
   function closeModal() { $('appModal').close(); }
   function codexCard(u, locked = false, formation = false) {
     const model = getUnit(u.id) || u;
-    return `<button class="codex-card" data-${formation ? 'formation' : 'codex'}="${u.id}" aria-label="${u.name} ${formation ? '선택' : '카드 보기'}"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}"><h3>${u.name}</h3><p>${u.shortRole}</p><span class="codex-state">${formation ? model.hp <= 0 ? '전투불능' : `${model.npc ? '지원' : '출전'} · HP ${model.hp} / ${model.max}${model.npc ? '' : ` · ${model.done ? '행동 완료' : '대기'}`}` : 'ALLIED FORCE · Lv. ' + String(model.level || 1).padStart(2, '0')}</span></button>`;
+    return `<button class="codex-card" data-${formation ? 'formation' : 'codex'}="${u.id}" aria-label="${u.name} ${formation ? '선택' : '카드 보기'}"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}"><h3>${u.name}</h3><p>${u.shortRole}</p><span class="codex-state">${formation ? model.hp <= 0 ? '전투불능' : `${model.support ? '지원' : '출전'} · HP ${model.hp} / ${model.max} · ${model.done ? '행동 완료' : '대기'}` : 'ALLIED FORCE · Lv. ' + String(model.level || 1).padStart(2, '0')}</span></button>`;
   }
   function openPanel(name) {
     if (name === 'battle') { closeModal(); $('mapStage').focus({ preventScroll: true }); return; }
     if (name === 'guide') {
-      showModal('성문을 여는 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">광종성은 해자와 성벽으로 둘러싸인 황건적 본거지입니다. 세 형제를 이끌고 성문을 열어 쌍두목 장보·장량을 꺾으세요.</p><div class="guide-grid">${[['grass','평야 · 진군로','이동력 1 소모. 서쪽 들판에서 대형을 갖추고 성문을 향해 진격하세요.'],['tree','갈대밭 · 엄폐','이동력 2 소모, 회피 +15%. 궁병의 사격을 피해 갈대에 몸을 숨기세요.'],['link','해자 · 기병 통행 불가','이동력 3 소모, 방어 -1. 기병(관우·공손찬)은 해자를 건널 수 없습니다.'],['castle','성벽과 성문','성벽은 통과 불가. 서쪽 성문으로만 성 안에 들어갈 수 있습니다.'],['flag','성 안 광장 · 쌍두목','방어 +1, 회피 +10%. 장보와 장량이 모두 쓰러져야 승리합니다.'],['plus','경험치 · 공적의 기록','공격 1회당 10 EXP, 적 처치 시 +18, 두목 격파 시 +50. 100 EXP마다 레벨업합니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 → 행동 완료</strong><br>장수를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆 메뉴에서 공격·아이템·대기를 고르세요. 지도는 드래그로 움직이고, 우클릭이나 Esc로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 치명타 피해는 3배입니다.<br>노식(힐러)과 공손찬(기병)은 아군 지원 NPC로, 매 턴 스스로 움직입니다. 직접 명령할 수는 없지만 노식은 2칸 안의 부상자를 회복하고 공손찬은 적진으로 돌격합니다.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>장수 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      showModal('성문을 여는 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">광종성은 해자와 성벽으로 둘러싸인 황건적 본거지입니다. 다섯 장수를 이끌고 성문을 열어 쌍두목 장보·장량을 꺾으세요.</p><div class="guide-grid">${[['grass','평야 · 진군로','이동력 1 소모. 서쪽 들판에서 대형을 갖추고 성문을 향해 진격하세요.'],['tree','갈대밭 · 엄폐','이동력 2 소모, 회피 +15%. 궁병의 사격을 피해 갈대에 몸을 숨기세요.'],['link','해자 · 기병 통행 불가','이동력 3 소모, 방어 -1. 기병(관우·공손찬)은 해자를 건널 수 없습니다.'],['castle','성벽과 성문','성벽(D)은 어떤 방법으로도 통과 불가. 서쪽 성문(g)으로만 성 안에 들어갈 수 있습니다.'],['flag','성 안 광장 · 쌍두목','방어 +1, 회피 +10%. 장보와 장량이 모두 쓰러져야 승리합니다.'],['plus','경험치 · 공적의 기록','공격 1회당 10 EXP, 적 처치 시 +18, 두목 격파 시 +50. 100 EXP마다 레벨업합니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 → 행동 완료</strong><br>장수를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆 메뉴에서 공격·아이템·대기를 고르세요. 지도는 드래그로 움직이고, 우클릭이나 Esc로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 치명타 피해는 3배입니다.<br>노식(힐러)과 공손찬(기병)도 직접 조작할 수 있는 출격 장수입니다. 노식은 2칸 안의 부상자를 회복하고, 공손찬은 빠른 이동력으로 성문을 돌파하세요.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>장수 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'formation') {
-      showModal('광종성 공략 · 출격 편성', 'GUANGZONG · 3 COMMANDERS + 2 SUPPORT', `<p class="modal-intro">유비(검병)·관우(기병)·장비(창병) 세 형제가 출격하고, 노식(힐러)과 공손찬(기병)이 아군 지원으로 합류합니다. 지원 부대는 자동으로 행동하며 직접 명령할 수 없습니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
+      showModal('광종성 공략 · 출격 편성', 'GUANGZONG · 5 COMMANDERS', `<p class="modal-intro">유비(검병)·관우(기병)·장비(창병) 세 형제와 노식(힐러)·공손찬(기병)이 함께 출격합니다. <b>다섯 장수 모두 직접 명령할 수 있습니다.</b></p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
     } else if (name === 'codex') {
-      showModal('광종성 · 장수 도감', `HERO ARCHIVE · 05 / 05`, `<p class="modal-intro">세 형제와 아군 지원 노식·공손찬의 카드를 눌러 자세히 살펴보세요.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
+      showModal('광종성 · 장수 도감', `HERO ARCHIVE · 05 / 05`, `<p class="modal-intro">다섯 출격 장수의 카드를 눌러 자세히 살펴보세요.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
     } else if (name === 'story') {
       showModal('제2장 · 광종성 공략', 'THE CHRONICLES · CHAPTER 02', `<div class="story-quote">성문 하나를 열면,<br>황건의 본대가 무너진다.</div><div class="story-section"><h3>광종성, 황건적 본대</h3><p>탁군에서 정원지를 꺾은 의병은 노식의 지휘 아래 광종성으로 향합니다. 성벽 안에는 황건적 본대가 웅크리고 있고, 성문 앞에는 깊은 해자가 놓여 있습니다.</p><p>대현량사 장각과 두 동생 장량·장보가 성을 지키고, 파재와 황건적 정예부대가 성문을 메웁니다. 노식의 치유와 공손찬의 백마 기병이 뒤를 받치니, 이제 성문을 열 시간입니다.</p></div><div class="credits-note"><strong>제2장 임무</strong> · 쌍두목 장보·장량 격파<br>아군 3명 출격 · 노식·공손찬 지원 · 해자는 기병 통행 불가</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
     } else if (name === 'settings') {
