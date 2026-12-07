@@ -3,19 +3,82 @@
   const $ = id => document.getElementById(id);
   const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const MW = 18, MH = 10, CW = 32, W = MW * CW, H = MH * CW;
-  // 제2장 전장: 광종성. 성벽을 두른 황건적 본거지 앞에서 의병이 진을 쳤다.
-  // 동쪽 성벽(D) 안쪽은 성 안 광장(c)이고, 해자(w)는 기병이 건널 수 없어 보병이 다리를 건너야 한다.
-  const MAP = ['##################','#.........w.DDDDD#','#..f......w.DcccD#','#.....f.f.w.DcccD#','#.f..f....w.DcccD#','#...........DcccD#','#......f....gcccD#','#.f.....f.w.DcccD#','#.....f...w.DDDDD#','##################'];
+  // 그래픽 분위기: 챕터마다 다른 색 그레이딩(따뜻한 아침 / 차가운 성 아래).
+  const GRADE = {
+    warm: { tone: 'saturate(1.06) brightness(1.01) sepia(.04)', vignette: null, accent: '#e8d190' },
+    cold: { tone: 'saturate(.92) brightness(.97) hue-rotate(3deg)', vignette: null, accent: '#b9c6d4' }
+  };
+  // 공용 지형. 챕터별 지형(성벽 D, 성문 g, 광장 c, 해자 w)은 stage.terrain에 덧붙인다.
   const TERRAIN = {
     '.': { name: '평야', icon: 'grass', move: 1, def: 0, evade: 0, desc: '평지. 모든 장수가 이동력 1로 움직입니다.' },
-    f: { name: '갈대밭', icon: 'tree', move: 2, def: 0, evade: 15, desc: '이동력 2를 쓰고 회피 +15%를 얻습니다. 갈대에 몸을 숨겨 성벽에 다가가세요.' },
+    f: { name: '갈대밭', icon: 'tree', move: 2, def: 0, evade: 15, desc: '이동력 2를 쓰고 회피 +15%를 얻습니다. 갈대에 몸을 숨기고 성벽에 다가가세요.' },
+    '#': { name: '수림', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '빽빽한 수림은 어떤 장수도 통과할 수 없습니다.' },
     w: { name: '해자', icon: 'link', move: 3, def: -1, evade: 0, desc: '이동력 3 소모, 방어 -1. 기병은 해자를 건널 수 없습니다.' },
     D: { name: '성벽', icon: 'castle', move: '불가', def: 0, evade: 0, desc: '광종성의 성벽. 성문(g)으로만 성 안에 들어갈 수 있습니다.' },
     g: { name: '성문', icon: 'castle', move: 1, def: 1, evade: 0, desc: '광종성 서쪽 성문. 여기로 성 안에 들어갈 수 있습니다.' },
-    c: { name: '성 안 광장', icon: 'flag', move: 1, def: 1, evade: 10, desc: '광종성 안 광장. 방어 +1, 회피 +10%. 사방에 황건의 깃발이 꽂혀 있습니다.' },
-    '#': { name: '수림', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '빽빽한 수림은 어떤 장수도 통과할 수 없습니다.' }
+    c: { name: '성 안 광장', icon: 'flag', move: 1, def: 1, evade: 10, desc: '광종성 안 광장. 방어 +1, 회피 +10%. 사방에 황건의 깃발이 꽂혀 있습니다.' }
   };
-  const U = (id, name, en, role, roleIcon, hp, atk, def, spd, mv, range, x, y, extra = {}) => ({ id, name, en, role, roleIcon, hp, max: hp, atk, def, spd, mv, range, x, y, team: 'p', done: false, portrait: id, level: 1, exp: 0, gains: {}, ...extra });
+
+  // ---------------------------------------------------------------- 장수 카탈로그
+  // 모든 장수는 여기 한 곳에서만 정의하고, 챕터는 id로 소환한다.
+  // hp·공격·방어·속도·이동·사거리 순. 뒤의 extra가 병종·레벨·초상화·AI 성격을 결정한다.
+  const DEFS = {
+    // 아군 — 도원결의 세 형제
+    liubei:   ['유비', 'LIU BEI', '인의 검병', 'sword', 30, 15, 5, 8, 5, [1, 1], { lord: true, shortRole: '검병', level: 3, bio: '도원결의의 맏형. 검 한 자루로 형제와 백성을 지킨다.' }],
+    guanyu:   ['관우', 'GUAN YU', '의절의 기병', 'horse', 29, 16, 6, 9, 5, [1, 1], { mounted: true, shortRole: '기병', level: 3, bio: '청룡언월도를 든 기병. 형제에 대한 의리가 깊다.' }],
+    zhangfei: ['장비', 'ZHANG FEI', '맹렬한 창병', 'skill', 36, 18, 4, 5, 4, [1, 1], { shortRole: '창병', level: 3, bio: '장팔사모를 휘두르는 맹장. 성난 고함 한 번이면 적진이 흔들린다.' }],
+    luzhi:    ['노식', 'LU ZHI', '학식의 힐러', 'heart', 22, 6, 4, 6, 4, [1, 1], { support: true, heal: 12, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노장. 부상병을 거두며 의병을 이끈다.' }],
+    gongsun:  ['공손찬', 'GONGSUN ZAN', '백마의 기병 · 자동', 'horse', 30, 14, 5, 10, 6, [1, 1], { npc: true, support: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 타고 황건을 몰아낸 유주 자사. 맹렬하지만 혼자만 빠르다.' }],
+    // 황건적 본대 — 광종성
+    jiao:   ['장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 40, 11, 5, 7, 4, [1, 2], { team: 'e', magic: true, level: 8, shortRole: '대현량사' }],
+    liang:  ['장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 46, 12, 4, 5, 0, [1, 2], { team: 'e', boss: true, level: 7, shortRole: '인공장군' }],
+    bao:    ['장보', 'ZHANG BAO', '지공장군 · 광종성 수비장', 'crown', 44, 13, 4, 5, 0, [1, 1], { team: 'e', boss: true, level: 7, shortRole: '지공장군' }],
+    bozai:  ['파재', 'BO CAI', '황건적 · 무리', 'shield', 26, 10, 4, 4, 3, [1, 1], { team: 'e', level: 5, shortRole: '황건적 무리' }],
+    elite1: ['황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], { team: 'e', level: 4, shortRole: '정예부대' }],
+    elite2: ['황건적 궁병', 'ARCHER', '황건적 · 활잡이', 'bow', 18, 11, 3, 6, 4, [2, 2], { team: 'e', level: 4, shortRole: '궁병' }],
+    elite3: ['황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], { team: 'e', level: 4, shortRole: '정예부대' }],
+    // 황건적 본대 — 탁군 평야(제1장)
+    deng:      ['등무', 'DENG MAO', '황건적 · 거병대장', 'shield', 24, 9, 5, 4, 3, [1, 1], { team: 'e', level: 5, shortRole: '황건적 대장' }],
+    zhengyuan: ['정원지', 'ZHENG YUANZHI', '황건적 · 좌장군', 'crown', 38, 10, 5, 5, 0, [1, 2], { team: 'e', boss: true, level: 6, shortRole: '거병 두목' }],
+    bandit1:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
+    bandit2:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
+    bandit3:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
+    archer1:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', level: 3, shortRole: '궁병' }],
+    archer2:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', level: 3, shortRole: '궁병' }]
+  };
+  // 초상화(카드·토큰)는 같은 병종끼리 공유한다.
+  const PORTRAIT = {
+    liubei: 'liubei', guanyu: 'guanyu', zhangfei: 'zhangfei', luzhi: 'luzhi', gongsun: 'gongsun',
+    jiao: 'jiao', liang: 'liang', bao: 'bao', bozai: 'bozai',
+    elite1: 'elite', elite2: 'archer', elite3: 'elite',
+    deng: 'elite', zhengyuan: 'liang', bandit1: 'elite', bandit2: 'elite', bandit3: 'elite', archer1: 'archer', archer2: 'archer'
+  };
+  const unitDef = (id, snap = null, stage = null) => {
+    const d = DEFS[id];
+    if (!d) return null;
+    const [name, en, role, roleIcon, hp, atk, def, spd, mv, range, extra] = d;
+    const base = {
+      id, name, en, role, roleIcon, hp, max: hp, atk, def, spd, mv, range,
+      x: 0, y: 0, team: 'p', done: false, portrait: PORTRAIT[id] || id,
+      level: 1, exp: 0, gains: {}, ...extra
+    };
+    if (!snap) return base;
+    // 이어하기: 위치·HP·레벨·경험치·성장만 세이브에서 이어받고, 병종·AI 성격은 정의를 따른다.
+    return {
+      ...base,
+      ...(() => {
+        const spawn = stage.units.find(([sid]) => sid === id) || [null, base.x, base.y];
+        const x = Number.isFinite(snap.x) ? snap.x : spawn[1], y = Number.isFinite(snap.y) ? snap.y : spawn[2];
+        const blocked = !(x >= 0 && x < MW && y >= 0 && y < MH) || ['#', 'D'].includes(stage.map[y]?.[x]);
+        return blocked ? { x: spawn[1], y: spawn[2] } : { x, y };
+      })(),
+      hp: snap.hp === 0 ? 0 : Math.min(base.max, Math.max(1, Number.isFinite(snap.hp) ? snap.hp : base.max)),
+      level: Number.isFinite(snap.level) ? snap.level : base.level,
+      exp: Number.isFinite(snap.exp) ? snap.exp : 0,
+      gains: snap.gains && typeof snap.gains === 'object' ? { ...snap.gains } : {}
+    };
+  };
+
   // 성장률(%) — 파이어 엠블렘처럼 레벨업 때마다 확률 판정으로 능력치가 오릅니다.
   const GROWTHS = {
     liubei: { hp: 65, atk: 45, def: 40, spd: 45 },
@@ -30,48 +93,183 @@
   const BASE_EXP = 10;            // 공격·회복 1회당 기본 경험치
   const KO_BONUS = 18;            // 적 처치 추가 경험치
   const BOSS_BONUS = 50;          // 두목 처치 별도 보상
-  const BOSS_LEVEL = 7;           // 제2장 쌍두목(장보·장량)의 레벨
-  const xpGain = (kind = 'hit') => kind === 'boss' ? BASE_EXP + BOSS_BONUS : kind === 'ko' ? BASE_EXP + KO_BONUS : BASE_EXP;
-  const ALL_UNITS = [
-    // 아군 (출격 3명)
-    U('liubei', '유비', 'LIU BEI', '인의 검병', 'sword', 30, 15, 5, 8, 5, [1, 1], 3, 7, { lord: true, portrait: 'liubei', shortRole: '검병', level: 3, bio: '도원결의의 맏형. 검 한 자루로 형제와 백성의 길을 연다.' }),
-    U('guanyu', '관우', 'GUAN YU', '의절의 기병', 'horse', 29, 16, 6, 9, 5, [1, 1], 2, 8, { portrait: 'guanyu', mounted: true, shortRole: '기병', level: 3, bio: '청룡언월도를 든 기병. 긴 수염과 붉은 얼굴로 적진을 가른다.' }),
-    U('zhangfei', '장비', 'ZHANG FEI', '맹렬한 창병', 'skill', 36, 18, 4, 5, 4, [1, 1], 4, 8, { portrait: 'zhangfei', shortRole: '창병', level: 3, bio: '장팔사모를 휘두르는 맹장. 성난 고함 한 번에 적의 진형이 무너진다.' }),
-    // 아군 지원 (NPC)
-    U('luzhi', '노식', 'LU ZHI', '학식의 힐러', 'heart', 22, 6, 4, 6, 4, [1, 1], 2, 6, { portrait: 'luzhi', support: true, heal: 12, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노련한 지휘관. 황건적 토벌군의 후방에서 부상병을 돌본다.' }),
-    U('gongsun', '공손찬', 'GONGSUN ZAN', '백마의 기병 · 자동', 'horse', 30, 14, 5, 10, 6, [1, 1], 4, 6, { portrait: 'gongsun', npc: true, support: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 이끄는 유주 최강의 기병. 노식의 휘하로 광종성에 합류했다.' }),
-    // 황건적 본대
-    U('jiao', '장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 40, 11, 5, 7, 4, [1, 2], 15, 4, { team: 'e', portrait: 'jiao', magic: true, level: 8, shortRole: '대현량사' }),
-    U('liang', '장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 46, 12, 4, 5, 0, [1, 2], 14, 6, { team: 'e', portrait: 'liang', boss: true, level: 7, shortRole: '인공장군' }),
-    U('bao', '장보', 'ZHANG BAO', '지공장군 · 광종성 수비장', 'crown', 44, 13, 4, 5, 0, [1, 1], 13, 5, { team: 'e', portrait: 'bao', boss: true, level: 7, shortRole: '지공장군' }),
-    U('bozai', '파재', 'BO CAI', '황건적 · 무리', 'shield', 26, 10, 4, 4, 3, [1, 1], 13, 3, { team: 'e', portrait: 'elite', level: 5, shortRole: '황건적 무리' }),
-    U('elite1', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], 11, 4, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' }),
-    U('elite2', '황건적 궁병', 'ARCHER', '황건적 · 활잡이', 'bow', 18, 11, 3, 6, 4, [2, 2], 9, 3, { team: 'e', portrait: 'archer', level: 4, shortRole: '궁병' }),
-    U('elite3', '황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], 8, 7, { team: 'e', portrait: 'elite', level: 4, shortRole: '정예부대' })
+
+  // ---------------------------------------------------------------- 챕터(스테이지) 정의
+  // 지금은 챕터를 하나씩 골라 플레이하고, 나중에 이어지는 스토리 모드로 묶을 예정입니다.
+  // 전장 데이터 위에 올릴 유닛 목록만 갈아 끼우면 새 챕터가 됩니다.
+  const CHAPTERS = [
+    {
+      id: 'ch1', no: '01', en: 'THE OATH IN THE REEDS', ko: '제1장 · 도원결의', title: '탁군 평야', subtitle: '도를 나누어 의를 맺다',
+      brief: '탁군 평야에 황건적 거병이 웅크리고 있습니다. 도원결의를 맺은 세 형제가 의병을 이끌고 정원지의 본진을 깨뜨려야 합니다.',
+      location: ['탁군 평야', '갈대밭 의병 진지'], weather: '맑음', grade: 'warm', icon: 'grass', image: 'assets/plains-ch1.png',
+      map: [
+        '##################',
+        '###...f......f.###',
+        '##..f.f...ccc...##',
+        '#.....f..ccc.f..#.',
+        '#..f.....f.c..f..#',
+        '#....f..f...f....#',
+        '#...f.....f...ff.#',
+        '##....f.........##',
+        '###..f.f.....f.###',
+        '##################'
+      ],
+      labels: [
+        { cls: 'plains-label', ko: '탁군 평야', en: 'Ta Kün Plain', at: [16, 30] },
+        { cls: 'forest-label', ko: '갈대 수림', en: 'Reed Swale', at: [9, 22] },
+        { cls: 'kingdom-label', ko: '황건적 · 거병 본진', icon: 'flag', at: [61, 14] },
+        { cls: 'landing-label', ko: '도원결의 · 의병 진지', icon: 'flag', at: [22, 82] }
+      ],
+      // 지도에 미리 심는 유닛: id는 DEFS 키, 좌표만 챕터가 정한다.
+      units: [
+        ['liubei', 4, 7], ['guanyu', 5, 7], ['zhangfei', 3, 7],
+        ['zhengyuan', 11, 3], ['deng', 14, 4],
+        ['bandit1', 8, 7], ['bandit2', 9, 5], ['bandit3', 11, 5], ['archer1', 12, 6], ['archer2', 6, 4]
+      ],
+      party: ['liubei', 'guanyu', 'zhangfei'],
+      boss: ['zhengyuan'], bossName: '정원지 격파', bossLine: '거병 두목 정원지를 베어 황건의 발흥을 꺾습니다.',
+      defeat: ['liubei'],
+      winTitle: '평야의 황건이 흩어지다', winHead: '정원지가 쓰러졌습니다.', winEmblem: 'crown',
+      loseTitle: '의병이 땅에 엎드리다', loseHead: '유비가 쓰러졌습니다.', winLog: '정원지를 베고 탁군 평야를 되찾았습니다.',
+      goalNote: '승리: 거병 두목 정원지 격파',
+      storyQuote: '도를 나누면,<br>목숨도 함께 나눈다.',
+      storyTitle: '탁군 평야, 도원결의',
+      story: [
+        ['갈대밭에서 피어난 맹세', '낙타와 말이 오가는 탁군 평야에 황건적 거병이 들불처럼 번집니다. 유비·관우·장비 세 사람은 복숭아꽃 아래에서 의를 맺고, 백성을 지키는 첫 깃발을 세웁니다.'],
+        ['정원지의 대로', '거병대장 정원지는 되와 말로 평야를 삼키려 합니다. 갈대밭은 회피 +15%의 엄폐가 되고, 동쪽 수림은 우회로를 막습니다.'],
+        ['빛을 가다듬으며', '이 전장은 지금의 픽셀 유닛과 조경으로 다시 그린 평야입니다. 관우의 언월도와 장비의 창이 갈대 사이에서 길을 엽니다.']
+      ],
+      guide: [
+        ['grass', '평야 · 진군로', '이동력 1 소모. 서쪽 갈대밭에서 병력을 정비하고 동쪽 본진으로 밀어붙이세요.'],
+        ['tree', '갈대밭 · 엄폐', '이동력 2 소모, 회피 +15%. 관우·장비를 미끼로 세우고 유비를 옆에 붙이세요.'],
+        ['flag', '황건 본진', '거병 본진 앞에서 방어 +1, 회피 +10%. 정원지는 2칸 사거리에서 부式(부적)을 날립니다.'],
+        ['castle', '수림 경계', '지도 네 면의 수림은 통행 불가. 동쪽 본진과 서쪽 의병 진지를 잇는 길은 중앙 한 줄뿐입니다.']
+      ],
+      tips: ['유비를 맨 앞에 세우고 관우·장비가 측면을 지키면 정원지의 부式을 버틸 수 있습니다.', '궁병은 2칸 사거리에서 갈대밭 회피를 받으므로 먼저 눈을 붙이세요.'],
+      outcome: [
+        ['정원지 격파', '탁군 평야의 거병 본진이 무너졌습니다.'],
+        ['의병의 깃발', '갈대밭에 의병의 깃발이 서고, 형제의 이름이 평야에 알려집니다.'],
+        ['다음 장', '제2장 · 광종성 공략에서 의병은 성문 앞에 섭니다.']
+      ]
+    },
+    {
+      id: 'ch2', no: '02', en: 'THE FALL OF GUANGZONG', ko: '제2장 · 황건적 본대', title: '광종성 공략', subtitle: '성안에 웅크린 쌍두목 장보·장량',
+      brief: '성벽에 갇힌 황건적 본대, 쌍두목 장보·장량을 베어 광종성의 성문을 열어야 합니다.',
+      location: ['광종성', '서문 앞 의병 진지'], weather: '흐림', grade: 'cold', icon: 'castle', image: 'assets/plains-map.png',
+      map: [
+        '##################',
+        '#.........w.DDDDD#',
+        '#..f......w.DcccD#',
+        '#.....f.f.w.DcccD#',
+        '#.f..f....w.DcccD#',
+        '#...........DcccD#',
+        '#......f....gcccD#',
+        '#.f.....f.w.DcccD#',
+        '#.....f...w.DDDDD#',
+        '##################'
+      ],
+      labels: [
+        { cls: 'plains-label', ko: '광종성', en: 'Guangzong', at: [25.5, 44] },
+        { cls: 'forest-label', ko: '의병 수림', en: 'Levy Wood', at: [9, 52] },
+        { cls: 'kingdom-label', ko: '광종성 · 황건 본대', icon: 'flag', at: [63.5, 12.5] },
+        { cls: 'landing-label', ko: '의병 진지', icon: 'flag', at: [30.5, 85] }
+      ],
+      units: [
+        ['liubei', 3, 7], ['guanyu', 2, 8], ['zhangfei', 4, 8], ['luzhi', 2, 6], ['gongsun', 4, 6],
+        ['jiao', 15, 4], ['liang', 14, 6], ['bao', 13, 5], ['bozai', 13, 3],
+        ['elite1', 11, 4], ['elite2', 9, 3], ['elite3', 8, 7]
+      ],
+      party: ['liubei', 'guanyu', 'zhangfei', 'luzhi'],
+      boss: ['bao', 'liang'], bossName: '장보 · 장량 격파', bossLine: '쌍두목을 모두 베어 광종성의 성문을 엽니다.',
+      defeat: ['liubei'],
+      winTitle: '광종성에 의병의 깃발이 서다', winHead: '쌍두목 장보·장량이 쓰러졌습니다.', winEmblem: 'crown',
+      loseTitle: '아직 성문은 열리지 않았다', loseHead: '유비가 쓰러졌습니다.', winLog: '장보와 장량을 모두 베고 광종성을 함락했습니다.',
+      goalNote: '승리: 쌍두목 장보·장량 격파',
+      storyQuote: '성문 하나를 열면,<br>황건의 본대가 무너진다.',
+      storyTitle: '광종성, 황건적 본대',
+      story: [
+        ['성문 앞의 의병', '탁군에서 정원지를 꺾은 의병은 노식의 지휘 아래 광종성으로 향합니다. 성벽 안에는 황건적 본대가 웅크리고, 장각의 제자 장보·장량이 쌍두목으로 버팁니다.'],
+        ['해자와 성벽', '해자는 기병이 건널 수 없어 관우·공손찬은 돌아가야 합니다. 성문은 하나뿐, 노식의 치유가 성문 공략의 열쇠입니다.'],
+        ['쌍두목의 버티기', '장보·장량은 움직이지 않고 성문을 지킵니다. 세 형제가 둘러싸 한 턴에 몰아치는 것이 정답입니다.']
+      ],
+      guide: [
+        ['grass', '평야 · 진군로', '이동력 1 소모. 해자를 피해 성문(g) 쪽으로 붙으세요.'],
+        ['tree', '갈대밭 · 엄폐', '이동력 2 소모, 회피 +15%. 성벽 아래 갈대밭에 몸을 숨기세요.'],
+        ['link', '해자 · 기병 통행 불가', '이동력 3 소모, 방어 -1. 기병(관우·공손찬)은 해자를 건널 수 없습니다.'],
+        ['castle', '성문 · 유일한 입구', '성문은 하나뿐입니다. 노식의 회복을 받으며 셋이 동시에 돌입하세요.']
+      ],
+      tips: ['기병은 해자를 못 건너므로 관우는 갈대밭 우회로로 성문을 노리세요.', '노식이 뒤에서 회복을 넣으면 유비가 두목의 반격을 버틸 수 있습니다.'],
+      outcome: [
+        ['쌍두목 격파', '장보와 장량이 쓰러지고 광종성의 성문이 열렸습니다.'],
+        ['황건 본대 붕괴', '성 안에 의병의 깃발이 섭니다.'],
+        ['스토리 모드 예고', '훗날 두 챕터는 하나의 이야기로 이어집니다.']
+      ]
+    }
   ];
-  // 광종성: 유비·관우·장비·노식은 직접 조작하고, 공손찬은 아군 지원 NPC로 매 턴 자동 돌격합니다.
-  const RESERVE_IDS = [];
-  const INITIAL_UNITS = ALL_UNITS.filter(u => !RESERVE_IDS.includes(u.id));
-  // 조작 가능한 4인. 공손찬(npc)은 별도 자동 행동(runNpcPhase)으로 움직입니다.
-  const ALLY_IDS = INITIAL_UNITS.filter(u => u.team === 'p' && !u.npc).map(u => u.id);
-  const PARTY_IDS = ['liubei', 'guanyu', 'zhangfei', 'luzhi'];   // 조작 가능한 출격 장수 (공손찬은 자동 지원)
-  const BOSS_IDS = ['bao', 'liang'];         // 둘 다 격파해야 승리
-  const DEFEAT_IDS = ['liubei'];             // 유비 전투불능 시 패배
-  const SAVE_KEY = 'oathbound_sanguo_v4', SETTINGS_KEY = 'oathbound_settings_v3';
+  const DEFAULT_CHAPTER = 'ch2';
+  const chapterById = id => CHAPTERS.find(c => c.id === id) || null;
+  const stageIndex = c => CHAPTERS.findIndex(x => x.id === c.id);
+  // 챕터의 전장에 올릴 유닛(정의 + 좌표).
+  const buildUnits = (stage, snaps = null) => stage.units.map(([id, x, y]) => {
+    const u = unitDef(id, snaps ? snaps[id] : null, stage);
+    if (!u) throw new Error(`unknown unit: ${id}`);
+    return snaps && snaps[id] ? u : { ...u, x, y };
+  });
+  const BOSS_LV = stage => stage.id === 'ch1' ? 6 : 7;
+  const xpGain = (kind = 'hit') => kind === 'boss' ? BASE_EXP + BOSS_BONUS : kind === 'ko' ? BASE_EXP + KO_BONUS : BASE_EXP;
+  const SAVE_KEY = 'oathbound_save_v8', PROG_KEY = 'oathbound_progress_v1', SETTINGS_KEY = 'oathbound_settings_v3';
   const safeRead = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch { return fallback; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let settings = { sound: false, tips: true, motion: true, ...safeRead(SETTINGS_KEY, {}) };
-  const freshState = () => ({ units: structuredClone(INITIAL_UNITS), turn: 1, phase: 'p', focused: 'liubei', selected: null, mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [], grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false, logs: [{ turn: 1, msg: '광종성 아래에 당도했습니다. 황건적 본대가 성문을 굳게 닫고 있습니다.' }] });
-  let S = freshState();
-  const saved = safeRead(SAVE_KEY, null);
-  if (saved && saved.version === 7 && Array.isArray(saved.units) && saved.units.length === INITIAL_UNITS.length && saved.units.every(u => Number.isFinite(u.hp) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH && !['#','D'].includes(MAP[u.y][u.x])) && !saved.over) {
-    // npc·support 같은 역할 플래그는 정의(INITIAL_UNITS)를 항상 따른다. 세이브는 위치·HP·레벨만 이어받는다.
-    S.units = saved.units.map(u => {
-      const def = INITIAL_UNITS.find(d => d.id === u.id) || {};
-      return { ...u, npc: !!def.npc, support: !!def.support, level: Number.isFinite(u.level) ? u.level : 1, exp: Number.isFinite(u.exp) ? u.exp : 0, gains: u.gains || {} };
-    });
-    S.turn = saved.turn || 1; S.logs = saved.logs || S.logs;
+  // 진행 상황: 챕터별로 '이어할 세이브'와 '클리어 기록'을 따로 보관합니다.
+  // 지금은 챕터를 각각 골라 플레이하고, 나중에는 이 진행 데이터로 하나의 스토리 모드 루트를 만듭니다.
+  const freshProgress = () => ({ version: 1, current: null, chapters: {} });
+  let progress = safeRead(PROG_KEY, null);
+  if (!progress || progress.version !== 1) progress = freshProgress();
+  progress.chapters ||= {};
+  const chapterProgress = id => (progress.chapters[id] ||= { cleared: false, turns: null, save: null });
+  // 이어할 세이브가 있는 가장 최근 챕터(없으면 기본 챕터)로 부팅합니다.
+  const bootChapter = () => chapterById(progress.current)
+    || CHAPTERS.filter(c => chapterProgress(c.id).save && validSave(c, chapterProgress(c.id).save)).pop()
+    || CHAPTERS.filter(c => c.id === DEFAULT_CHAPTER)[0] || CHAPTERS[0];
+  // 세이브 검증: 그 챕터의 유닛이 전부 있고, 걷거나 설 수 있는 칸에 있습니다.
+  function validSave(stage, saved) {
+    if (!saved || saved.version !== 8 || saved.chapter !== stage.id) return false;
+    if (!Array.isArray(saved.units) || saved.units.length !== stage.units.length || saved.over) return false;
+    return saved.units.every(u => Number.isFinite(u.hp) && u.hp >= 0
+      && Number.isFinite(u.x) && Number.isFinite(u.y) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH
+      && stage.units.some(([id]) => id === u.id));
   }
+  const hashChapter = chapterById((location.hash || '').replace('#', ''));
+  let STAGE = hashChapter || bootChapter();
+  let MAP = STAGE.map;
+  // 챕터마다 같은 글자라도 의미가 다를 수 있다(제1장의 'c'는 거병 본진, 제2장은 성 안 광장).
+  const CHAPTER_TERRAIN = stage => ({
+    ...TERRAIN,
+    ...(stage.id === 'ch1' ? {
+      c: { name: '거병 본진', icon: 'flag', move: 1, def: 1, evade: 10, desc: '황건 거병의 본진. 방어 +1, 회피 +10%. 천막과 깃발이 둘러싸고 있습니다.' }
+    } : {})
+  });
+  let TERRAIN_AT = CHAPTER_TERRAIN(STAGE);
+  const freshState = (restore = true) => {
+    const record = chapterProgress(STAGE.id);
+    const saved = restore && validSave(STAGE, record.save) ? record.save : null;
+    const units = saved ? buildUnits(STAGE, Object.fromEntries(saved.units.map(u => [u.id, u]))) : buildUnits(STAGE);
+    const firstAlly = STAGE.party.find(id => units.find(u => u.id === id && u.hp > 0)) || units[0].id;
+    return {
+      chapter: STAGE.id, units, turn: saved ? saved.turn || 1 : 1, phase: 'p', focused: firstAlly, selected: null,
+      mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [],
+      grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false,
+      logs: saved ? (saved.logs || []) : [{ turn: 1, msg: `${STAGE.location[0]} 아래에 당도했습니다. ${STAGE.brief}` }]
+    };
+  };
+  let SAVED_AT_BOOT = validSave(STAGE, chapterProgress(STAGE.id).save);
+  let S = freshState();
+  // 챕터별 조회 헬퍼
+  const PARTY_IDS = () => STAGE.party;
+  const BOSS_IDS = () => STAGE.boss;
+  const DEFEAT_IDS = () => STAGE.defeat;
+  const chapterUnits = () => STAGE.units.map(([id]) => id);
   const canvas = $('tacticalOverlay'), ctx = canvas.getContext('2d'); ctx.scale(2, 2);
   const unitNodes = new Map(); let toastTimer, hintTimer, audioContext, panDrag = null, suppressClickUntil = 0;
   const alive = () => S.units.filter(u => u.hp > 0);
@@ -81,7 +279,7 @@
   const enemies = () => alive().filter(u => u.team === 'e');
   const getUnit = id => S.units.find(u => u.id === id);
   const selected = () => getUnit(S.selected);
-  const focused = () => getUnit(S.focused) || getUnit('aren');
+  const focused = () => getUnit(S.focused) || getUnit(PARTY_IDS()[0]);
   const at = (x, y) => alive().find(u => u.x === x && u.y === y);
   const inBounds = (x, y) => x >= 0 && x < MW && y >= 0 && y < MH;
   const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -89,17 +287,25 @@
   const keyOf = (x, y) => `${x},${y}`;
   const delay = ms => new Promise(r => setTimeout(r, settings.motion ? ms : Math.min(ms, 30)));
   const fmtRange = u => u.range[0] === u.range[1] ? u.range[0] : `${u.range[0]}–${u.range[1]}`;
-  // GitHub Pages 배포판은 PC 전용 외부 카드 폴더에 의존하지 않고 저장소에 포함된 SVG 초상화를 사용합니다.
-  // 카드/토큰 아트: Kenney Medieval RTS 유닛 스프라이트에서 뽑은 PNG(upgrade_assets.py 생성)
-  const SPRITE_IDS = new Set(INITIAL_UNITS.map(u => u.portrait));
+  // 카드/토큰 아트: pixel_units.py가 만든 PNG. 없으면 SVG 초상화로 대체합니다.
+  const SPRITE_IDS = new Set(Object.values(PORTRAIT));
   const portrait = u => SPRITE_IDS.has(u.portrait) ? `assets/units/${u.portrait}.png` : `assets/portraits/${u.portrait}.svg`;
   const tokenArt = u => SPRITE_IDS.has(u.portrait) ? `assets/units/token_${u.portrait}.png` : `assets/portraits/${u.portrait}.svg`;
   const fallbackArt = u => `onerror="this.onerror=null;this.src='assets/portraits/${u.portrait}.svg'"`;
   const labelAt = (x, y) => `${String.fromCharCode(65 + x)} · ${String(y + 1).padStart(2, '0')}`;
 
   function saveGame() {
-    if (S.phase !== 'p' || S.busy) return;
-    safeWrite(SAVE_KEY, { version: 7, units: S.units, turn: S.turn, logs: S.logs, over: S.over });
+    if (S.phase !== 'p' || S.busy || S.over) return;
+    const record = chapterProgress(STAGE.id);
+    record.save = { version: 8, chapter: STAGE.id, units: S.units, turn: S.turn, logs: S.logs, over: false };
+    progress.current = STAGE.id;
+    safeWrite(SAVE_KEY, record.save);   // 최근 세이브를 단일 키로도 남겨 둡니다(디버깅·이관용).
+    safeWrite(PROG_KEY, progress);
+  }
+  function clearSave(stageId = STAGE.id) {
+    const record = chapterProgress(stageId);
+    record.save = null;
+    safeWrite(SAVE_KEY, null); safeWrite(PROG_KEY, progress);
   }
   function notify(message) {
     const t = $('toast'); t.querySelector('span').textContent = message; t.classList.add('visible');
@@ -176,7 +382,7 @@
     banner.classList.remove('visible'); void banner.offsetWidth; banner.classList.add('visible');
     clearTimeout(levelBannerTimer); levelBannerTimer = setTimeout(() => banner.classList.remove('visible'), 2600);
   }
-  function terrainAt(x, y) { return TERRAIN[MAP[y]?.[x]] || TERRAIN['.']; }
+  function terrainAt(x, y) { return TERRAIN_AT[MAP[y]?.[x]] || TERRAIN_AT['.']; }
   // 성벽은 성문으로만 통과할 수 있습니다. 벽 타일('D')은 어떤 방식으로도 넘을 수 없습니다.
   const isWall = (x, y) => MAP[y]?.[x] === 'D';
   const isClosedTile = (x, y) => { const t = MAP[y]?.[x]; return t === 'D' || t === '#'; };
@@ -229,21 +435,20 @@
     }
   }
   function renderRoster() {
-    $('partyRoster').innerHTML = PARTY_IDS.map((id, index) => {
+    $('partyRoster').innerHTML = PARTY_IDS().map((id, index) => {
       const u = getUnit(id);
       return `<button class="party-card${S.focused === id ? ' active' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' fallen' : ''}" data-ally="${id}" title="${u.name} 선택 (${index + 1})" aria-label="${u.name} 선택, ${u.shortRole}, HP ${u.hp}/${u.max}"><span class="party-card-number">0${index + 1}</span><span class="party-avatar"><img src="${tokenArt(u)}" ${fallbackArt(u)} alt=""></span><span class="party-card-copy"><span class="party-card-name">${u.name}${u.lord ? icon('crown') : ''}<em class="party-card-lv">Lv.${u.level}</em></span><span class="party-card-role">${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.shortRole}</span><span class="party-mini-hp"><span class="mini-bar"><i style="width:${u.hp / u.max * 100}%"></i></span>${u.hp}<span style="opacity:.45">/${u.max}</span></span></span></button>`;
     }).join('');
     const ready = allyFighters().filter(u => !u.done).length;
-    $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS.length}</i>${npcAllies().length ? `<em class="party-support">+자동 지원 ${npcAllies().length}</em>` : ''}`;
+    $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS().length}</i>${npcAllies().length ? `<em class="party-support">+자동 지원 ${npcAllies().length}</em>` : ''}`;
     $('readyCount').textContent = `${ready}명 행동 가능`;
-    $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '황건적이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 아군이 ${ready}명 있습니다.` : '모든 장수가 행동을 마쳤습니다.'}`;
+    $('turnHint').innerHTML = `<span class="ready-dot"></span>${S.phase === 'e' ? '적군이 움직이고 있습니다. 잠시 기다려 주세요.' : ready ? `아직 행동하지 않은 아군이 ${ready}명 있습니다.` : '모든 장수가 행동을 마쳤습니다.'}`;
   }
   function stat(a, d) {
     const terrain = terrainAt(d.x, d.y), armor = d.def + terrain.def;
     const damage = Math.max(0, a.atk - (a.magic ? Math.floor(armor / 2) : armor));
     let hit = Math.max(40, Math.min(100, 88 + (a.spd - d.spd) * 3 - terrain.evade));
     let crit = Math.max(0, Math.min(30, 4 + (a.spd - d.spd)));
-    if (S.turn === 1 && a.id === 'liubei' && d.id === 'bandit') { hit = 100; crit = 0; }
     return { damage, hit, crit };
   }
   function attackPlan(a, d) {
@@ -348,7 +553,7 @@
   function renderTurn() {
     $('turnNumber').textContent = String(S.turn).padStart(2, '0');
     $('phaseEnglish').textContent = S.phase === 'p' ? 'PLAYER PHASE' : 'ENEMY PHASE';
-    $('phaseKorean').innerHTML = `<i style="${S.phase === 'e' ? 'background:#cc9677' : ''}"></i>${S.phase === 'p' ? '아군 페이즈' : '황건적 페이즈'}`;
+    $('phaseKorean').innerHTML = `<i style="${S.phase === 'e' ? 'background:#cc9677' : ''}"></i>${S.phase === 'p' ? '아군 페이즈' : '적군 페이즈'}`;
     $('endTurn').disabled = S.phase === 'e' || S.busy || S.over;
   }
   function renderAll() { renderUnits(); renderRoster(); renderInspector(); renderTurn(); drawOverlay(); renderActionMenu(); renderPreview(); }
@@ -542,7 +747,7 @@
   async function showPhase(enemy = false) {
     const banner = $('phaseBanner'); banner.classList.toggle('enemy', enemy);
     banner.querySelector('span').textContent = enemy ? 'ENEMY PHASE' : 'PLAYER PHASE';
-    banner.querySelector('strong').textContent = enemy ? '황건적의 차례' : `아군의 차례 · 턴 ${S.turn}`;
+    banner.querySelector('strong').textContent = enemy ? '적군의 차례' : `아군의 차례 · 턴 ${S.turn}`;
     banner.classList.add('visible'); sound('phase'); await delay(950); banner.classList.remove('visible'); await delay(220);
   }
   // 아군 지원 NPC는 조작할 수 없지만, 아군 페이즈가 시작될 때 스스로 한 번씩 움직입니다.
@@ -600,7 +805,7 @@
   async function enemyAction(e) {
     if (e.hp <= 0 || !allies().length) return;
     const near = allies().sort((a, b) => dist(e, a) - dist(e, b))[0];
-    if (e.id === 'guard' && dist(e, near) > 5) return;
+    if (e.guard && dist(e, near) > 5) return;
     const reach = reachable(e), options = stops(e, reach); let best = null;
     for (const [x, y] of options) {
       for (const t of allies()) {
@@ -618,7 +823,7 @@
         const n = Math.abs(x - near.x) + Math.abs(y - near.y); if (n < min) { min = n; target = [x, y]; }
       }
       if (target[0] === e.x && target[1] === e.y) {
-        S.focused = e.id; renderInspector(); log(`${e.name}, 성문 앞에서 방어 태세를 취합니다.`); await delay(240); return;
+        S.focused = e.id; renderInspector(); log(`${e.name}, ${STAGE.id === 'ch1' ? '본진 앞에서 진을 지킵니다' : '성문 앞에서 방어 태세를 취합니다'}.`); await delay(240); return;
       }
       S.focused = e.id; renderInspector(); await walk(e, pathTo(reach, target[0], target[1]));
     }
@@ -627,11 +832,11 @@
     if (S.busy || S.phase !== 'p' || S.over) return;
     if (S.origin && selected()) { selected().done = true; S.origin = null; }
     S.busy = true; S.phase = 'e'; S.mode = 'idle'; S.selected = null; S.target = null; S.reach = null; S.path = []; S.hover = null; S.threatFocus = null;
-    log('황건적의 페이즈가 시작됩니다.'); renderAll();
+    log('적군의 페이즈가 시작됩니다.'); renderAll();
     if (window.innerWidth <= 760) $('mapStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
     await showPhase(true);
     for (const e of enemies()) { await enemyAction(e); if (checkEnd()) { S.busy = false; renderTurn(); return; } await delay(180); }
-    S.turn++; S.phase = 'p'; S.units.forEach(u => u.done = false); S.focused = getUnit('liubei').hp > 0 ? 'liubei' : allyFighters()[0]?.id;
+    S.turn++; S.phase = 'p'; S.units.forEach(u => u.done = false); S.focused = (getUnit(PARTY_IDS()[0])?.hp > 0 ? PARTY_IDS()[0] : allyFighters()[0]?.id);
     log(`턴 ${S.turn}, 의병의 페이즈가 시작됩니다.`); renderAll(); await showPhase();
     if (npcAllies().length) notify('공손찬이 백마를 몰아 자동으로 돌격합니다.');
     await runNpcPhase();
@@ -639,13 +844,27 @@
   }
   function checkEnd() {
     if (S.over) return true;
-    const won = BOSS_IDS.every(id => getUnit(id).hp <= 0), lost = DEFEAT_IDS.some(id => getUnit(id).hp <= 0);
+    const won = BOSS_IDS().every(id => getUnit(id).hp <= 0), lost = DEFEAT_IDS().some(id => getUnit(id).hp <= 0);
     if (!won && !lost) return false;
     S.over = true; S.selected = null; S.mode = 'idle'; S.busy = false; S.origin = null;
-    if (won) log('장보와 장량을 모두 베고 광종성을 함락했습니다.');
-    else log('유비가 쓰러졌습니다. 의병을 다시 일으키세요.');
-    safeWrite(SAVE_KEY, null); renderAll();
-    showModal(won ? '광종성에 의병의 깃발이 서다' : '아직 성문은 열리지 않았다', won ? 'CHAPTER 02 · VICTORY' : 'CHAPTER 02 · DEFEAT', `<div class="result-intro"><div class="victory-emblem">${icon(won ? 'crown' : 'shield')}</div><h3>${won ? '쌍두목 장보·장량이 쓰러졌습니다.' : '유비가 쓰러졌습니다.'}</h3><p>${won ? `${S.turn}턴 만에 광종성을 함락했습니다.<br>황건적 본대의 거점을 무너뜨린 첫 대승입니다.` : '해자를 건너는 길은 성문 하나뿐입니다. 관우·공손찬의 기병은 다리에서,<br>노식의 치유는 후방에서 아껴 쓰며 다시 도전해 보세요.'}</p></div><div class="modal-actions"><button class="gold-button" data-modal-action="restart">${icon('reset')}다시 출격</button></div>`);
+    if (won) log(STAGE.winLog);
+    else log(`${getUnit('liubei')?.name || '유비'}가 쓰러졌습니다. 의병을 다시 일으키세요.`);
+    const record = chapterProgress(STAGE.id);
+    record.save = null;
+    if (won) { record.cleared = true; record.turns = Math.min(record.turns || Infinity, S.turn); }
+    progress.current = STAGE.id;
+    safeWrite(SAVE_KEY, null); safeWrite(PROG_KEY, progress); renderAll();
+    const next = nextChapter();
+    const resultCards = won ? STAGE.outcome.map(([h, p]) => `<div class="result-card"><h4>${h}</h4><p>${p}</p></div>`).join('') : '';
+    showModal(won ? STAGE.winTitle : STAGE.loseTitle, `CHAPTER ${STAGE.no} · ${won ? 'VICTORY' : 'DEFEAT'}`,
+      `<div class="result-intro"><div class="victory-emblem">${icon(won ? STAGE.winEmblem : 'shield')}</div><h3>${won ? STAGE.winHead : STAGE.loseHead}</h3><p>${won ? `${S.turn}턴 만에 ${STAGE.location[0]}을(를) 함락했습니다.` : '다시 출격해 형세를 뒤집으세요.'}</p></div>
+      <div class="result-grid">${resultCards}</div>
+      <div class="modal-actions">
+        <button class="outline-button" data-modal-action="chapter-select">챕터 선택</button>
+        ${won && next ? `<button class="outline-button" data-modal-action="chapter" data-chapter="${next.id}">${next.ko} 시작</button>` : ''}
+        <button class="gold-button" data-modal-action="${won ? (next ? 'chapter' : 'chapter-select') : 'restart'}"${won && next ? ` data-chapter="${next.id}"` : ''}>${won ? (next ? `${next.ko}로` : '챕터 선택') : '다시 출격'}</button>
+      </div>`);
+    renderChapterSelect();
     return true;
   }
   function toggleGrid() { S.grid = !S.grid; $('gridToggle').setAttribute('aria-pressed', S.grid); drawOverlay(); sound(); }
@@ -670,34 +889,152 @@
   }
   function openPanel(name) {
     if (name === 'battle') { closeModal(); $('mapStage').focus({ preventScroll: true }); return; }
+    if (name === 'chapter') { closeModal(); renderChapterSelect(); openChapterDialog(); return; }
     if (name === 'guide') {
-      showModal('성문을 여는 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">광종성은 해자와 성벽으로 둘러싸인 황건적 본거지입니다. 네 장수를 이끌고 성문을 열어 쌍두목 장보·장량을 꺾으세요. 공손찬은 자동으로 돌격합니다.</p><div class="guide-grid">${[['grass','평야 · 진군로','이동력 1 소모. 서쪽 들판에서 대형을 갖추고 성문을 향해 진격하세요.'],['tree','갈대밭 · 엄폐','이동력 2 소모, 회피 +15%. 궁병의 사격을 피해 갈대에 몸을 숨기세요.'],['link','해자 · 기병 통행 불가','이동력 3 소모, 방어 -1. 기병(관우·공손찬)은 해자를 건널 수 없습니다.'],['castle','성벽과 성문','성벽(D)은 어떤 방법으로도 통과 불가. 서쪽 성문(g)으로만 성 안에 들어갈 수 있습니다.'],['flag','성 안 광장 · 쌍두목','방어 +1, 회피 +10%. 장보와 장량이 모두 쓰러져야 승리합니다.'],['plus','경험치 · 공적의 기록','공격 1회당 10 EXP, 적 처치 시 +18, 두목 격파 시 +50. 100 EXP마다 레벨업합니다.']].map(([i,t,p]) => `<div class="guide-card">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`).join('')}</div><div class="credits-note"><strong>이동 → 공격 → 행동 완료</strong><br>장수를 클릭하면 파란색 이동 범위가 표시되고, 적이 닿을 수 있는 칸은 주황색으로 표시됩니다. 이동한 후 캐릭터 옆 메뉴에서 공격·아이템·대기를 고르세요. 지도는 드래그로 움직이고, 우클릭이나 Esc로 이동을 되돌릴 수 있습니다.<br>속도가 상대보다 4 이상 높으면 추가 공격합니다. 치명타 피해는 3배입니다.<br>노식(힐러)과 공손찬(기병)도 직접 조작할 수 있는 출격 장수입니다. 노식은 2칸 안의 부상자를 회복하고, 공손찬은 빠른 이동력으로 성문을 돌파하세요.</div><div class="shortcut-list"><span><kbd>1–${ALLY_IDS.length}</kbd>장수 선택</span><span><kbd>G</kbd>격자</span><span><kbd>V</kbd>위협 범위</span><span><kbd>SPACE</kbd>턴 종료</span><span><kbd>ESC</kbd>취소</span></div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      const rows = STAGE.guide.map(([ic, h, p2]) => `<div class="guide-card">${icon(ic)}<h3>${h}</h3><p>${p2}</p></div>`).join('');
+      showModal(STAGE.title + ' · 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">${STAGE.brief}</p><div class="guide-grid">${rows}</div>${STAGE.tips.map(t => `<p class="modal-note">${t}</p>`).join('')}`);
     } else if (name === 'formation') {
-      showModal('광종성 공략 · 출격 편성', 'GUANGZONG · 4 COMMANDERS + AUTO SUPPORT', `<p class="modal-intro">유비(검병)·관우(기병)·장비(창병)·노식(힐러)을 직접 조작합니다. <b>공손찬(기병)은 자동 지원</b>으로, 매 턴 가장 약한 적을 향해 백마를 몰아 돌격합니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u,false,true)).join('')}</div>`);
+      const support = S.units.filter(u => u.team === 'p' && u.npc);
+      const autoLine = support.length ? `<b>${support.map(u => u.name).join('·')}(기병)은 자동 지원</b>으로 매 턴 가장 약한 적을 향해 돌격합니다.` : '이번 챕터는 자동 지원 없이 세 형제가 직접 싸웁니다.';
+      showModal(`${STAGE.title} · 출격 편성`, `CHAPTER ${STAGE.no} · ${PARTY_IDS().length} COMMANDERS${support.length ? ' + AUTO SUPPORT' : ''}`, `<p class="modal-intro">${S.units.filter(u => u.team === 'p').map(u => `${u.name}(${u.shortRole})`).join(' · ')}. ${autoLine}</p><div class="modal-roster">${S.units.filter(u => u.team === 'p').map(u => codexCard(u, false, true)).join('')}</div>`);
     } else if (name === 'codex') {
-      showModal('광종성 · 장수 도감', `HERO ARCHIVE · 05 / 05`, `<p class="modal-intro">출격 장수 다섯 명의 카드를 눌러 자세히 살펴보세요. <b>공손찬은 자동 지원</b>입니다.</p><div class="modal-roster">${INITIAL_UNITS.filter(u=>u.team==='p').map(u=>codexCard(u)).join('')}</div>`);
+      const heroes = S.units.filter(u => u.team === 'p');
+      showModal(`${STAGE.title} · 장수 도감`, `HERO ARCHIVE · ${String(heroes.length).padStart(2, '0')} / ${String(heroes.length).padStart(2, '0')}`, `<p class="modal-intro">출격 장수 ${heroes.length}명의 카드를 눌러 자세히 살펴보세요.${heroes.some(u => u.npc) ? ' <b>공손찬은 자동 지원</b>입니다.' : ''}</p><div class="modal-roster">${heroes.map(u => codexCard(u)).join('')}</div>`);
     } else if (name === 'story') {
-      showModal('제2장 · 광종성 공략', 'THE CHRONICLES · CHAPTER 02', `<div class="story-quote">성문 하나를 열면,<br>황건의 본대가 무너진다.</div><div class="story-section"><h3>광종성, 황건적 본대</h3><p>탁군에서 정원지를 꺾은 의병은 노식의 지휘 아래 광종성으로 향합니다. 성벽 안에는 황건적 본대가 웅크리고 있고, 성문 앞에는 깊은 해자가 놓여 있습니다.</p><p>대현량사 장각과 두 동생 장량·장보가 성을 지키고, 파재와 황건적 정예부대가 성문을 메웁니다. 노식의 치유와 공손찬의 백마 기병이 뒤를 받치니, 이제 성문을 열 시간입니다.</p></div><div class="credits-note"><strong>제2장 임무</strong> · 쌍두목 장보·장량 격파<br>아군 3명 출격 · 노식·공손찬 지원 · 해자는 기병 통행 불가</div><div class="modal-actions"><button class="gold-button" data-modal-action="close">전장으로 돌아가기 ${icon('arrow')}</button></div>`);
+      showModal(`제${Number(STAGE.no)}장 · ${STAGE.title}`, `THE CHRONICLES · CHAPTER ${STAGE.no}`, `<div class="story-quote">${STAGE.storyQuote}</div><div class="story-section"><h3>${STAGE.storyTitle}</h3><p>${STAGE.story.map(([, p2]) => p2).join('</p><p>')}</p></div><p class="modal-note">두 챕터는 각각 따로 플레이할 수 있습니다. 훗날 스토리 모드에서 하나의 이야기로 이어집니다.</p>`);
     } else if (name === 'settings') {
-      showModal('전장 설정', 'GAME SETTINGS', `<div class="setting-row"><div><h3>전투 효과음</h3><p>선택, 타격, 회복 시 작은 효과음을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="sound" aria-label="전투 효과음" aria-checked="${settings.sound}"></button></div><div class="setting-row"><div><h3>전술 힌트</h3><p>이동·공격 시 상황별 안내 문구를 표시합니다.</p></div><button class="toggle-switch" role="switch" data-setting="tips" aria-label="전술 힌트" aria-checked="${settings.tips}"></button></div><div class="setting-row"><div><h3>전투 애니메이션</h3><p>페이즈 전환과 이동, 전투 연출을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="motion" aria-label="전투 애니메이션" aria-checked="${settings.motion}"></button></div><div class="credits-note">진행 상황은 현재 브라우저에 자동 저장됩니다.</div><div class="modal-actions"><button class="outline-button" data-modal-action="restart-confirm">${icon('reset')} 임무 재시작</button><button class="gold-button" data-modal-action="close">설정 완료</button></div>`);
+      showModal('전장 설정', 'GAME SETTINGS', `<div class="setting-row"><div><h3>전투 효과음</h3><p>선택, 타격, 회복 시 작은 효과음을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="sound" aria-label="전투 효과음" aria-checked="${settings.sound}"></button></div><div class="setting-row"><div><h3>전술 힌트</h3><p>이동·공격 시 짧은 안내를 표시합니다.</p></div><button class="toggle-switch" role="switch" data-setting="tips" aria-label="전술 힌트" aria-checked="${settings.tips}"></button></div><div class="setting-row"><div><h3>장면 연출</h3><p>페이즈 전환과 이동 연출을 재생합니다.</p></div><button class="toggle-switch" role="switch" data-setting="motion" aria-label="장면 연출" aria-checked="${settings.motion}"></button></div>`);
     } else if (name === 'credits') {
-      showModal('작은 타일, 커다란 이야기', 'ART & ASSET CREDITS', `<p class="modal-intro">요청하신 <a href="https://github.com/mizael107/2d-assets" target="_blank" rel="noopener noreferrer">mizael107/2d-assets</a> 저장소에서 실제 타일과 소품을 가져와 이번 광종성 전장에 적용했습니다.</p><div class="credits-pack"><span>CHARACTER PIXEL ART (검병·기병·창병·궁병)</span><h3>OATHBOUND 유닛 도트 — 이 게임용 오리지널</h3><p>병종이 한눈에 보이도록 40×48 도트로 직접 그린 유닛입니다. 검+방패 검병, 말을 탄 기병, 긴 창병, 활 궁병, 지팡이 힐러, 왕관 두목.<br>6배 확대해 지도 토큰과 카드 일러스트로 사용합니다.</p></div><div class="credits-pack"><span>TREES · ROCKS · CAMPS</span><h3>Medieval RTS — Kenney</h3><p>수림의 침엽수와 바위, 갈대밭 수풀, 성 안 막사와 사령탑에 사용했습니다.<br>64×64 스프라이트를 잘라 전장에 조합했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/medieval-rts" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://kenney.nl/assets/medieval-rts" target="_blank" rel="noopener noreferrer">원작자 페이지</a><a href="assets/medieval/LICENSE-Kenney-Medieval-RTS.txt" target="_blank" rel="noopener noreferrer">CC0 라이선스</a></div></div><div class="credits-pack"><span>STONE FLOOR · GATE TILES</span><h3>Tiny Town — Kenney</h3><p>성이의 돌바닥과 성문 타일에 사용했습니다.<br>원본 16×16 타일을 조합하고 지도의 색상 팔레트를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town" target="_blank" rel="noopener noreferrer">사용한 저장소</a><a href="https://kenney.nl/assets/tiny-town" target="_blank" rel="noopener noreferrer">원작자 페이지</a><a href="assets/tiles/LICENSE-Tiny-Town.txt" target="_blank" rel="noopener noreferrer">CC0 라이선스</a></div></div><div class="credits-pack"><span>YELLOW TURBAN CAMP · TENT · WAGON · BARREL</span><h3>Tent / Caravan / Wooden barrel — OpenGameArt (CC0)</h3><p>광종성 성 안 진영의 천막, 마차, 통에 사용했습니다. 벡터 원본을 지도 팔레트에 맞춰 다시 칠하고 크기를 조정했습니다.</p><div class="credits-links"><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent" target="_blank" rel="noopener noreferrer">Tent</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-tent-green" target="_blank" rel="noopener noreferrer">Tent (Green)</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-caravan" target="_blank" rel="noopener noreferrer">Caravan</a><a href="https://github.com/mizael107/2d-assets/tree/main/fantasy/oga-wooden-barrel" target="_blank" rel="noopener noreferrer">Wooden barrel</a></div></div><div class="credits-note">세 팩 모두 원작자 페이지에서 CC0 표기를 확인했습니다.<br>지도 배치, 성벽과 성문, 해자, 흙길, UI는 이 프로토타입을 위해 별도로 제작했습니다. 캐릭터 카드는 Kenney Medieval RTS 스프라이트를 확대·재조합해 만들었고, 예전에 그린 SVG 초상화는 이미지 로드 실패 시의 대체 이미지로 남겨 두었습니다. 유료 에셋이나 원작 게임의 이미지는 사용하지 않았습니다.</div>`);
+      showModal('작은 타일, 커다란 이야기', 'ART & ASSET CREDITS', `<p class="modal-intro">요청하신 <a href="https://github.com/mizael107/2d-assets" target="_blank" rel="noopener noreferrer">mizael107/2d-assets</a> 저장소에서 실제 타일과 소품을 가져와 전장에 적용했습니다.</p><div class="credits-pack"><span>CHARACTER PIXEL ART (검병·기병·창병·궁병)</span><h3>OATHBOUND 유닛 도트 — 이 게임용 오리지널</h3><p>병종이 한눈에 보이도록 40×48 도트로 직접 그린 유닛입니다. 검+방패 검병, 말을 탄 기병, 긴 창병, 활 궁병, 지팡이 힐러, 왕관 두목.<br>6배 확대해 지도 토큰과 카드 일러스트로 사용합니다.</p></div><div class="credits-pack"><span>TREES · ROCKS · CAMPS</span><h3>Medieval RTS — Kenney</h3><p>수림의 침엽수와 바위, 갈대밭 수풀, 성 안 막사와 사령탑에 사용했습니다.<br>64×64 스프라이트를 잘라 전장에 조합했습니다.</p></div><div class="credits-pack"><span>MAPS · TILES</span><h3>절차 생성 전장 + Tiny Town</h3><p>잔디·흙길·해자·성벽은 <code>upgrade_assets.py</code>가 그리고, 성문과 성 안 판석은 Tiny Town 타일을 사용했습니다.</p></div><p class="modal-note">라이선스 전문은 <code>assets/CREDITS.md</code>에 있습니다.</p>`);
     } else if (name === 'log') {
-      showModal('광종성의 전투 기록', `BATTLE JOURNAL · TURN ${String(S.turn).padStart(2,'0')}`, `<p class="modal-intro">가장 최근의 기록부터 표시합니다.</p>${S.logs.slice().reverse().map(l=>`<div class="log-entry"><span>TURN ${String(l.turn).padStart(2,'0')}</span><span>${l.msg}</span></div>`).join('')}`);
+      showModal(`${STAGE.location[0]}의 전투 기록`, `BATTLE JOURNAL · TURN ${String(S.turn).padStart(2,'0')}`, `<p class="modal-intro">가장 최근의 기록부터 표시합니다.</p>${S.logs.slice().reverse().map(l=>`<div class="log-entry"><span>TURN ${String(l.turn).padStart(2,'0')}</span><span>${l.msg}</span></div>`).join('')}`);
     }
   }
   function showCard(id) {
-    const u = INITIAL_UNITS.find(u=>u.id===id); if (!u) return;
-    showModal(u.name, `HERO CARD · ${u.en}`, `<div style="display:flex;align-items:center;gap:22px"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}" style="width:43%;height:220px;object-fit:contain;background:radial-gradient(ellipse,#98a16619,transparent 70%)"><div><span class="eyebrow">ALLIED FORCE</span><h3 style="font-size:16px;margin-top:12px">${u.role}</h3><p style="margin-top:10px">${u.bio}</p></div></div><div class="unit-stats" style="padding-top:22px;border-top:1px solid #54624466"><div class="unit-stat"><span>레벨</span><b>${u.level}</b></div><div class="unit-stat"><span>경험치</span><b>${u.exp}<small style="font-size:9px;opacity:.6">/100</small></b></div><div class="unit-stat"><span>생명력</span><b>${u.max}</b></div><div class="unit-stat"><span>${u.magic?'마력':'공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>방어</span><b>${u.def}</b></div><div class="unit-stat"><span>이동</span><b>${u.mv}</b></div></div><div class="credits-note">사거리 ${fmtRange(u)} · 속도 ${u.spd}${u.fly?' · 비행: 수림과 수풀을 자유롭게 통과':''}${u.magic?' · 마법: 방어의 절반을 무시':''}${u.heal?` · 치유: ${healRange(u)}칸 내 아군의 HP 8 회복`:''}<br>성장률 · HP ${growthOf(u).hp}% · 공격 ${growthOf(u).atk}% · 방어 ${growthOf(u).def}% · 속도 ${growthOf(u).spd}%</div><div class="modal-actions"><button class="outline-button" data-modal-action="codex">도감으로</button><button class="gold-button" data-formation="${u.id}">전장에서 선택 ${icon('arrow')}</button></div>`);
+    const u = S.units.find(u => u.id === id) || unitDef(id); if (!u) return;
+    showModal(u.name, `HERO CARD · ${u.en}`, `<div style="display:flex;align-items:center;gap:22px"><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}" style="width:43%;height:220px;object-fit:contain;background:radial-gradient(ellipse,#98a16619,transparent 70%)"><div><span class="eyebrow">ALLIED FORCE</span><h3 style="font-size:16px;margin-top:12px">${u.role}</h3><p style="margin-top:10px;line-height:1.7">${u.bio || ''}</p><p style="margin-top:10px">HP ${u.max} · 공격 ${u.atk} · 방어 ${u.def} · 속도 ${u.spd} · 이동 ${u.mv} · 사거리 ${fmtRange(u)}</p></div></div>`);
   }
   function restartConfirm() {
     if (S.busy) return notify('현재 행동이 끝난 뒤 재시작할 수 있습니다.');
-    showModal('다시, 광종성 공략', 'RESTART CHAPTER', '<p>제2장 광종성 공략의 진행 상황을 초기화하고 처음부터 시작할까요?</p><div class="modal-actions"><button class="outline-button" data-modal-action="close">계속 플레이</button><button class="gold-button" data-modal-action="restart">처음부터 출격</button></div>');
+    showModal(`다시, ${STAGE.title}`, 'RESTART CHAPTER', `<p>제${Number(STAGE.no)}장 ${STAGE.title}의 진행 상황을 초기화하고 처음부터 시작할까요? 다른 챕터의 진행은 그대로 남습니다.</p><div class="modal-actions"><button class="outline-button" data-modal-action="close">계속 플레이</button><button class="gold-button" data-modal-action="restart">처음부터 출격</button></div>`);
   }
   function restart() {
     if (S.busy) return;
-    S = freshState(); safeWrite(SAVE_KEY, null); $('gridToggle').setAttribute('aria-pressed','false'); $('threatToggle').setAttribute('aria-pressed','false');
-    $('lastLog').textContent = '광종성 아래에 당도했습니다.'; closeModal(); resetMap(); renderAll(); saveGame(); notify('제2장 · 광종성 공략을 다시 시작합니다.');
+    chapterProgress(STAGE.id).save = null;
+    S = freshState(false); clearSave(STAGE.id);
+    $('gridToggle').setAttribute('aria-pressed','false'); $('threatToggle').setAttribute('aria-pressed','false');
+    $('lastLog').textContent = S.logs[0].msg; closeModal(); resetMap(); renderAll(); saveGame();
+    notify(`제${Number(STAGE.no)}장 · ${STAGE.title}을(를) 다시 시작합니다.`);
+  }
+  // ---------------------------------------------------------------- 챕터 전환
+  const nextChapter = () => CHAPTERS[stageIndex(STAGE) + 1] || null;
+  function setChapter(id) {
+    const stage = chapterById(id);
+    if (!stage) return;
+    STAGE = stage; MAP = stage.map; TERRAIN_AT = CHAPTER_TERRAIN(stage);
+    history.replaceState(null, '', `#${stage.id}`);
+    $('world').classList.toggle('stage-ch1', stage.id === 'ch1');
+    document.body.dataset.chapter = stage.id;
+    renderStage();
+    S = freshState();
+    SAVED_AT_BOOT = false;
+    $('gridToggle').setAttribute('aria-pressed','false'); $('threatToggle').setAttribute('aria-pressed','false');
+    $('lastLog').textContent = S.logs[0].msg;
+    unitNodes.clear(); $('units').innerHTML = '';
+    progress.current = stage.id; safeWrite(PROG_KEY, progress);
+    resetMap(); renderAll(); inspectTerrain(...(stage.party.length ? [getUnit(stage.party[0]).x, getUnit(stage.party[0]).y] : [0, 0]));
+    renderChapterSelect();
+    const resumed = !!chapterProgress(stage.id).save;
+    notify(resumed ? `저장된 제${Number(stage.no)}장 · ${stage.title}을(를) 이어서 진행합니다.` : `제${Number(stage.no)}장 · ${stage.title} 전장에 도착했습니다.`);
+  }
+  // 전장 DOM·헤더·미션 카드를 지금 챕터 데이터로 다시 채웁니다.
+  function renderStage() {
+    const g = GRADE[STAGE.grade] || GRADE.cold;
+    document.title = `제${Number(STAGE.no)}장 · ${STAGE.title} | OATHBOUND`;
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.content = `서약의 궤적 — ${STAGE.ko}. ${STAGE.brief}`;
+    document.documentElement.style.setProperty('--stage-accent', g.accent);
+    const art = document.querySelector('.map-art');
+    if (art) { art.src = STAGE.image; art.alt = `${STAGE.title} 전장 지도`; art.style.filter = g.tone; }
+    // 지도 위 라벨
+    for (const node of document.querySelectorAll('.map-frame [data-stage-label], .map-frame .map-label, .map-frame .plains-label, .map-frame .forest-label, .map-frame .kingdom-label, .map-frame .landing-label')) node.remove();
+    const anchor = document.querySelector('.map-art');
+    for (const lbl of STAGE.labels) {
+      const div = document.createElement('div');
+      div.className = lbl.icon ? `map-label ${lbl.cls} is-flag` : `map-label ${lbl.cls}`;
+      div.dataset.stageLabel = '1';
+      div.innerHTML = lbl.icon
+        ? `${icon(lbl.icon)}<span>${lbl.ko}</span>`
+        : `<span>${lbl.ko}</span><em>${lbl.en}</em>${lbl.cls === 'plains-label' ? '<i></i>' : ''}`;
+      if (lbl.at) { div.style.left = `${lbl.at[0]}%`; div.style.top = `${lbl.at[1]}%`; if (lbl.icon) div.style.transform = 'translate(-50%,-50%)'; }
+      anchor.after(div);
+    }
+    // 헤더
+    $('chapterNumber').textContent = STAGE.no;
+    $('chapterEyebrow').innerHTML = `${STAGE.en} <span>—</span> ${STAGE.ko}`;
+    $('chapterTitle').textContent = STAGE.title;
+    $('chapterIntro').textContent = STAGE.brief;
+    $('headerChapter').textContent = `제${Number(STAGE.no)}장`;
+    $('weatherLabel').innerHTML = `${icon('sun')} ${STAGE.weather} <i></i> ${STAGE.location[0]}`;
+    // 지도 상단/하단
+    $('mapLocation').innerHTML = `${icon('compass')}<strong>${STAGE.location[0]}</strong><span>/</span><span>${STAGE.location[1]}</span>`;
+    $('mapSize').textContent = `${MW} × ${MH}`;
+    // 지형 범례: 이 전장에 실제로 등장하는 지형만
+    const used = new Set(STAGE.map.join('').split(''));
+    const legendClass = { '.': 'plains', f: 'forest', w: 'moat', c: 'camp', g: 'gate', '#': 'woods' };
+    $('terrainLegend').innerHTML = Object.keys(legendClass).filter(k => used.has(k))
+      .map(k => `<span><i class="legend-${legendClass[k]}"></i>${TERRAIN_AT[k].name}</span>`).join('')
+      + '<span><i class="legend-move"></i>이동</span><span><i class="legend-danger"></i>적 사거리</span>';
+    // 작전 목표
+    $('objectiveTitle').textContent = STAGE.bossName;
+    $('objectiveNote').textContent = STAGE.goalNote.replace(/^승리:\s*/, '');
+    $('defeatNote').textContent = STAGE.defeat.map(id => unitDef(id)?.name).filter(Boolean).join('·') + ' 전투불능';
+    const note = document.querySelector('.primary-objective p');
+    if (note) note.textContent = STAGE.bossLine;
+  }
+
+  // ---------------------------------------------------------------- 챕터 선택 화면
+  function chapterCardHtml(stage, index) {
+    const p = chapterProgress(stage.id);
+    const hasSave = !!p.save && validSave(stage, p.save);
+    const cleared = !!p.cleared;
+    const status = hasSave ? `<span class="cs-status is-live">이어하기 · 턴 ${p.save.turn}</span>` : cleared ? `<span class="cs-status is-done">클리어${p.turns ? ` · ${p.turns}턴` : ''}</span>` : '<span class="cs-status">새 출격</span>';
+    const actions = [
+      hasSave ? `<button class="gold-button" data-chapter="${stage.id}" data-mode="continue">이어하기</button>` : '',
+      `<button class="outline-button" data-chapter="${stage.id}" data-mode="new">${hasSave ? '처음부터' : '출격'}</button>`
+    ].join('');
+    return `<article class="chapter-slot${STAGE.id === stage.id ? ' is-active' : ''}">
+      <div class="cs-art"><img src="${stage.image}" alt="" style="filter:${(GRADE[stage.grade] || GRADE.cold).tone}"></div>
+      <div class="cs-body">
+        <div class="cs-top"><span class="cs-no">CHAPTER ${stage.no}</span>${status}</div>
+        <h3>${stage.title}</h3>
+        <p class="cs-sub">${stage.ko} · ${stage.subtitle}</p>
+        <p class="cs-brief">${stage.brief}</p>
+        <ul class="cs-meta"><li>${icon('formation')} 출격 ${stage.units.filter(([id]) => unitDef(id).team === 'p').length}명</li><li>${icon('crown')} ${stage.bossName}</li><li>${icon('map')} ${MW} × ${MH}</li></ul>
+        <div class="cs-actions">${actions}</div>
+      </div>
+    </article>`;
+  }
+  function renderChapterSelect() {
+    const list = $('chapterList'); if (!list) return;
+    list.innerHTML = CHAPTERS.map((stage, i) => chapterCardHtml(stage, i)).join('');
+    const s = STAGE, p = chapterProgress(s.id);
+    $('csNowNo').textContent = `CHAPTER ${s.no}`;
+    $('csNowTitle').textContent = s.title;
+    $('csNowStatus').textContent = (p.save && validSave(s, p.save)) ? `진행 중 · 턴 ${p.save.turn}` : p.cleared ? '클리어' : '대기 중';
+    $('csNowBar').style.width = p.cleared ? '100%' : `${Math.min(92, Math.max(6, (p.save?.turn || 1) * 6))}%`;
+  }
+  function openChapterDialog() {
+    renderChapterSelect();
+    const dlg = $('chapterModal');
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+  function closeChapterDialog() { const dlg = $('chapterModal'); if (dlg?.open) dlg.close(); }
+  function promptNewChapter(id) {
+    const stage = chapterById(id); if (!stage) return;
+    const p = chapterProgress(id);
+    if (!p.save || !validSave(stage, p.save)) { setChapter(id); closeChapterDialog(); closeModal(); return; }
+    showModal(`처음부터, ${stage.title}`, 'NEW SORTIE', `<p>제${Number(stage.no)}장 ${stage.title}에 저장된 진행이 있습니다. 처음부터 다시 출격하면 그 진행은 사라집니다.</p><div class="modal-actions"><button class="outline-button" data-modal-action="close">돌아가기</button><button class="outline-button" data-chapter="${id}" data-mode="continue">이어하기</button><button class="gold-button" data-chapter="${id}" data-mode="new">처음부터 출격</button></div>`);
   }
 
   $('world').addEventListener('click', event => {
@@ -741,12 +1078,55 @@
   $('gridToggle').onclick=toggleGrid; $('threatToggle').onclick=toggleThreat;
   $('zoomIn').onclick=()=>zoomBy(.1); $('zoomOut').onclick=()=>zoomBy(-.1); $('zoomReset').onclick=resetMap;
   $('focusMap').onclick=()=>{resetMap();notify('전장 지도를 원래 위치로 되돌렸습니다.');};
-  document.querySelectorAll('[data-panel]').forEach(button=>button.addEventListener('click',()=>openPanel(button.dataset.panel)));
+  document.querySelectorAll('[data-panel]').forEach(button=>{
+    if(button.dataset.panel==='battle')return;  // 전장 버튼: 챕터 선택 또는 현재 챕터 재시작
+    button.addEventListener('click',()=>openPanel(button.dataset.panel));
+  });
+  const battleMode=()=>{ if(S.busy||S.over)return 'select'; const p=chapterProgress(STAGE.id); return (p.save&&validSave(STAGE,p.save))||p.cleared?'restart':'select'; };
+  const battleNav=document.querySelector('[data-panel="battle"]');
+  battleNav?.addEventListener('click',()=>{ if(battleMode()==='restart')restartConfirm(); else openChapterDialog(); });
+  battleNav?.addEventListener('dblclick',()=>openChapterDialog());
+  $('restartChapter')?.addEventListener('click',()=>restartConfirm());
+  $('chapterDialogClose')?.addEventListener('click',closeChapterDialog);
+  $('sideChapter')?.addEventListener('click',()=>openChapterDialog());
+  $('breadcrumbChapter')?.addEventListener('click',()=>openChapterDialog());
+  $('chapterInline')?.addEventListener('click',()=>openChapterDialog());
+  $('chapterModal')?.addEventListener('click',event=>{ if(event.target===$('chapterModal'))closeChapterDialog(); });
+  // 챕터 카드의 출격/이어하기 버튼은 다이얼로그 안에서 직접 처리한다.
+  $('chapterList')?.addEventListener('click',event=>{
+    const pick=event.target.closest('[data-chapter]'); if(!pick)return;
+    event.preventDefault();
+    const {chapter:id,mode}=pick.dataset;
+    closeChapterDialog();
+    if(mode==='new') promptNewChapter(id); else setChapter(id);
+  });
+  $('chapterLaunch')?.addEventListener('click',restart);
   $('closeModal').onclick=closeModal;
   $('appModal').addEventListener('click',event=>{if(event.target===$('appModal')){const r=$('appModal').getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeModal();}});
   $('modalBody').addEventListener('click',event=>{
-    const action=event.target.closest('[data-modal-action]')?.dataset.modalAction;
-    if(action==='close')closeModal();else if(action==='codex')openPanel('codex');else if(action==='restart-confirm')restartConfirm();else if(action==='restart')restart();
+    const actionNode=event.target.closest('[data-modal-action]');
+    const action=actionNode?.dataset.modalAction;
+    if(action==='close')closeModal();
+    else if(action==='codex')openPanel('codex');
+    else if(action==='restart-confirm')restartConfirm();
+    else if(action==='restart')restart();
+    else if(action==='chapter-select'){closeModal();openChapterDialog();}
+    else if(action==='fresh'){
+      const id=actionNode.dataset.chapter;
+      if(id){ clearSave(id); setChapter(id); }
+      closeModal();
+    }
+    else if(action==='chapter'){
+      const id=actionNode.dataset.chapter;
+      closeModal(); closeChapterDialog();
+      if(id) setChapter(id);
+    }
+    const chapterPick=event.target.closest('[data-chapter]:not([data-modal-action])');
+    if(chapterPick){
+      const {chapter:id,mode}=chapterPick.dataset;
+      closeChapterDialog(); closeModal();
+      if(mode==='new') promptNewChapter(id); else setChapter(id);
+    }
     const formation=event.target.closest('[data-formation]');if(formation){closeModal();selectUnit(formation.dataset.formation,true);if(window.innerWidth<=760)$('mapStage').scrollIntoView({behavior:'smooth',block:'center'});}
     const card=event.target.closest('[data-codex]');if(card)showCard(card.dataset.codex);
     const setting=event.target.closest('[data-setting]');if(setting){const key=setting.dataset.setting;settings[key]=!settings[key];setting.setAttribute('aria-checked',settings[key]);safeWrite(SETTINGS_KEY,settings);if(key==='sound')sound();}
@@ -756,8 +1136,9 @@
     if(event.key==='Escape'){event.preventDefault();cancelAction();return;}
     if(event.code==='Space'){event.preventDefault();endTurn();return;}
     if(event.key.toLowerCase()==='g'){toggleGrid();return;}
+    if(event.key.toLowerCase()==='c'){openChapterDialog();return;}
     if(event.key.toLowerCase()==='v'){toggleThreat();return;}
-    if(/^[1-9]$/.test(event.key)&&Number(event.key)<=ALLY_IDS.length){event.preventDefault();selectUnit(ALLY_IDS[Number(event.key)-1],true);return;}
+    if(/^[1-9]$/.test(event.key)&&Number(event.key)<=PARTY_IDS().length){event.preventDefault();selectUnit(PARTY_IDS()[Number(event.key)-1],true);return;}
     const direction={w:[0,26],a:[26,0],s:[0,-26],d:[-26,0],ArrowUp:[0,26],ArrowLeft:[26,0],ArrowDown:[0,-26],ArrowRight:[-26,0]}[event.key];
     if(direction){event.preventDefault();S.pan.x+=direction[0];S.pan.y+=direction[1];applyTransform();}
   });
@@ -773,8 +1154,22 @@
   $('mapStage').addEventListener('pointerup',stopDrag);$('mapStage').addEventListener('pointercancel',stopDrag);
   window.addEventListener('beforeunload',saveGame);
   const art=document.querySelector('.map-art');const artReady=()=>$('mapLoading').classList.add('loaded');if(art.complete)artReady();else art.addEventListener('load',artReady,{once:true});
-  renderAll();inspectTerrain(4,7);applyTransform();
-  if(saved && !saved.over)setTimeout(()=>notify('저장된 제2장 전투를 이어서 진행합니다.'),800);
+  renderAll();{const f=getUnit(PARTY_IDS()[0]);inspectTerrain(f.x,f.y);}applyTransform();renderStage();renderChapterSelect();
+  if(SAVED_AT_BOOT)setTimeout(()=>notify(`저장된 제${Number(STAGE.no)}장 · ${STAGE.title}을(를) 이어서 진행합니다.`),800);
+  const anySave = CHAPTERS.some(c => { const rec = chapterProgress(c.id); return rec.save && validSave(c, rec.save); });
+  if(!anySave) setTimeout(()=>{ if(!$('appModal').open && !S.busy) openChapterDialog(); }, 700);
   // A small, read-only inspection surface for local, automated gameplay checks.
-  window.Oathbound = { getState:()=>structuredClone({...S,reach:null}), terrain:MAP.slice(), select:selectUnit, reachOf:id=>[...reachable(getUnit(id)).costs.keys()], grantExp:(id,kind)=>grantExp(getUnit(id),kind) };
+  window.Oathbound = {
+    getState:()=>structuredClone({...S,reach:null}),
+    terrain:()=>MAP.slice(),
+    chapters:()=>CHAPTERS.map(c=>({id:c.id,no:c.no,title:c.title,en:c.en,ko:c.ko,boss:c.boss,party:c.party,units:c.units.map(([id])=>id)})),
+    stageInfo:()=>({id:STAGE.id,no:STAGE.no,title:STAGE.title,party:[...STAGE.party],boss:[...STAGE.boss]}),
+    progress:()=>structuredClone(progress),
+    select:selectUnit,
+    reachOf:id=>[...reachable(getUnit(id)).costs.keys()],
+    grantExp:(id,kind)=>grantExp(getUnit(id),kind),
+    switchChapter:id=>{ setChapter(id); return S.chapter; },
+    openChapterSelect:()=>{ openChapterDialog(); return true; },
+    newSortie:id=>{ clearSave(id); setChapter(id); return S.chapter; }
+  };
 })();

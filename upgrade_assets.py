@@ -16,17 +16,21 @@
 """
 from PIL import Image, ImageDraw, ImageFilter
 from pathlib import Path
-import json, math, random
+import json, math, random, sys
 
-random.seed(23)
 A = Path('/home/user/oathbound/assets')
+# 챕터별로 지형 JSON·난수 시드·출력 파일이 다르다.
+CHAPTER = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--chapter=')), 'ch2')
+MAP_FILE = 'terrain.json' if CHAPTER == 'ch2' else f'terrain-{CHAPTER}.json'
+OUT_FILE = 'plains-map.png' if CHAPTER == 'ch2' else f'plains-{CHAPTER}.png'
+random.seed(23 if CHAPTER == 'ch2' else 71)
 PACK = A / 'medieval'
 OUT_UNITS = A / 'units'
 OUT_UNITS.mkdir(parents=True, exist_ok=True)
 
 CELL_PX = 64                       # 맵 한 칸의 출력 크기(px)
 MAPW, MAPH = 18, 10
-terrain = json.loads((A / 'terrain.json').read_text())
+terrain = json.loads((A / MAP_FILE).read_text())
 assert len(terrain) == MAPH and all(len(r) == MAPW for r in terrain)
 
 # ---------------------------------------------------------------- 팔레트
@@ -83,145 +87,175 @@ for _ in range(300):
     c = random.choice([(202, 186, 146), (152, 132, 96), (216, 204, 168)])
     paint.ellipse((px - 2, py - 1.5, px + 2, py + 1.5), fill=c)
 
-# 3) 해자 — 물 + 물결 + 진흙 둑
-for y in range(MAPH):
-    for x in range(MAPW):
-        if terrain[y][x] != 'w':
-            continue
-        x0, y0 = x * CELL_PX, y * CELL_PX
-        paint.rectangle((x0, y0, x0 + 63, y0 + 63), fill=(52, 96, 112))
-        for _ in range(8):
-            wy = y0 + random.randrange(6, 58)
-            wx = x0 + random.randrange(0, 42)
-            paint.line((wx, wy, wx + random.randrange(10, 22), wy), fill=(96, 146, 160), width=2)
-            paint.line((wx + 2, wy + 3, wx + random.randrange(8, 18), wy + 3), fill=(40, 78, 94), width=2)
-for y in range(MAPH):
-    for x in range(MAPW):
-        if terrain[y][x] != 'w':
-            continue
-        x0, y0 = x * CELL_PX, y * CELL_PX
-        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            nx, ny = x + dx, y + dy
-            if not (0 <= nx < MAPW and 0 <= ny < MAPH) or terrain[ny][nx] == 'w':
+if CHAPTER == 'ch1':
+    # 제1장 평야: 중앙 갈대밭을 가로지르는 흙길 + 동쪽 거병 본진 앞 다진 마당
+    rd = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    rdd = ImageDraw.Draw(rd)
+    trail2 = [(9.2, 7.6), (8.4, 6.7), (7.6, 5.6), (7.4, 4.4), (8.2, 3.2), (9.4, 2.5), (10.6, 2.2)]
+    for k in range(len(trail2) - 1):
+        x0, y0 = trail2[k]
+        x1, y1 = trail2[k + 1]
+        for st in range(26):
+            f2 = st / 26
+            px2 = (x0 + (x1 - x0) * f2) * CELL_PX + random.uniform(-6, 6)
+            py2 = (y0 + (y1 - y0) * f2) * CELL_PX + random.uniform(-5, 5)
+            rdd.ellipse((px2 - random.uniform(24, 30), py2 - random.uniform(16, 21),
+                         px2 + random.uniform(24, 30), py2 + random.uniform(16, 21)), fill=(*DIRT, 232))
+    rdd.ellipse((9.4 * CELL_PX, 1.4 * CELL_PX, 15.6 * CELL_PX, 6.2 * CELL_PX), fill=(*DIRT, 236))
+    rd = rd.filter(ImageFilter.GaussianBlur(1.5))
+    canvas.alpha_composite(rd)
+    paint = ImageDraw.Draw(canvas)
+    for _ in range(260):
+        t2 = random.randrange(len(trail2) - 1)
+        f2 = random.random()
+        x0, y0 = trail2[t2]
+        x1, y1 = trail2[t2 + 1]
+        px2 = (x0 + (x1 - x0) * f2) * CELL_PX + random.uniform(-22, 22)
+        py2 = (y0 + (y1 - y0) * f2) * CELL_PX + random.uniform(-16, 16)
+        paint.ellipse((px2 - 2, py2 - 1.5, px2 + 2, py2 + 1.5), fill=random.choice([(202, 186, 146), (152, 132, 96), (216, 204, 168)]))
+
+if CHAPTER != 'ch1':
+    # 3) 해자 — 물 + 물결 + 진흙 둑
+    for y in range(MAPH):
+        for x in range(MAPW):
+            if terrain[y][x] != 'w':
                 continue
-            if dx == -1:
-                paint.rectangle((x0, y0, x0 + 6, y0 + 63), fill=(122, 106, 78))
-            elif dx == 1:
-                paint.rectangle((x0 + 57, y0, x0 + 63, y0 + 63), fill=(122, 106, 78))
-            elif dy == -1:
-                paint.rectangle((x0, y0, x0 + 63, y0 + 6), fill=(122, 106, 78))
-            else:
-                paint.rectangle((x0, y0 + 57, x0 + 63, y0 + 63), fill=(122, 106, 78))
+            x0, y0 = x * CELL_PX, y * CELL_PX
+            paint.rectangle((x0, y0, x0 + 63, y0 + 63), fill=(52, 96, 112))
+            for _ in range(8):
+                wy = y0 + random.randrange(6, 58)
+                wx = x0 + random.randrange(0, 42)
+                paint.line((wx, wy, wx + random.randrange(10, 22), wy), fill=(96, 146, 160), width=2)
+                paint.line((wx + 2, wy + 3, wx + random.randrange(8, 18), wy + 3), fill=(40, 78, 94), width=2)
+    for y in range(MAPH):
+        for x in range(MAPW):
+            if terrain[y][x] != 'w':
+                continue
+            x0, y0 = x * CELL_PX, y * CELL_PX
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < MAPW and 0 <= ny < MAPH) or terrain[ny][nx] == 'w':
+                    continue
+                if dx == -1:
+                    paint.rectangle((x0, y0, x0 + 6, y0 + 63), fill=(122, 106, 78))
+                elif dx == 1:
+                    paint.rectangle((x0 + 57, y0, x0 + 63, y0 + 63), fill=(122, 106, 78))
+                elif dy == -1:
+                    paint.rectangle((x0, y0, x0 + 63, y0 + 6), fill=(122, 106, 78))
+                else:
+                    paint.rectangle((x0, y0 + 57, x0 + 63, y0 + 63), fill=(122, 106, 78))
 
-# 4) 성 안 광장 — 실제 돌 타일 + 흙 얼룩
-# 광장 돌바닥: 절차적으로 그린 판석(타일 이음매 없이 넓게 깔리도록).
-YARD_BASE = (150, 144, 128)
-slab = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
-sdw = ImageDraw.Draw(slab)
-tile_w, tile_h = 34, 26
-for row in range(0, canvas.height // tile_h + 2):
-    for col in range(0, canvas.width // tile_w + 2):
-        x0 = col * tile_w + (12 if row % 2 else 0) - 12
-        y0 = row * tile_h
-        tone = random.choice([(158, 152, 134), (146, 140, 124), (164, 158, 140), (138, 132, 118)])
-        sdw.rounded_rectangle((x0 + 1, y0 + 1, x0 + tile_w - 2, y0 + tile_h - 2), radius=2, fill=(*tone, 255))
-        sdw.line((x0 + 3, y0 + 2, x0 + tile_w - 4, y0 + 2), fill=(182, 176, 156, 160), width=1)
-        sdw.line((x0 + 3, y0 + tile_h - 3, x0 + tile_w - 4, y0 + tile_h - 3), fill=(112, 106, 94, 140), width=1)
-# 광장 밖은 잘라낸다.
-mask = Image.new('L', canvas.size, 0)
-md = ImageDraw.Draw(mask)
-for y in range(MAPH):
-    for x in range(MAPW):
-        if terrain[y][x] in ('c', 'g'):
-            md.rectangle((x * CELL_PX, y * CELL_PX, x * CELL_PX + 63, y * CELL_PX + 63), fill=255)
-slab.putalpha(mask)
-canvas.alpha_composite(slab)
-# 타일을 붙인 뒤에는 alpha_composite가 다시 RGB 베이스를 흐리지 않도록 기준 팔레트를 고정한다.
-grass_base = canvas.copy()
-paint = ImageDraw.Draw(canvas)
-yard = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
-yd = ImageDraw.Draw(yard)
-for _ in range(420):
-    px = random.uniform(12 * CELL_PX, 17 * CELL_PX)
-    py = random.uniform(1 * CELL_PX, 9 * CELL_PX)
-    if terrain[int(py // CELL_PX)][int(px // CELL_PX)] not in ('c', 'g'):
-        continue
-    r = random.uniform(2, 9)
-    yd.ellipse((px - r, py - r * .55, px + r, py + r * .55),
-               fill=random.choice([(150, 132, 96, 70), (118, 102, 74, 55), (206, 194, 160, 50)]))
-canvas.alpha_composite(yard)
-paint = ImageDraw.Draw(canvas)
+if CHAPTER != 'ch1':
+    # 4) 성 안 광장 — 실제 돌 타일 + 흙 얼룩
+        # 광장 돌바닥: 절차적으로 그린 판석(타일 이음매 없이 넓게 깔리도록).
+        YARD_BASE = (150, 144, 128)
+        slab = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+        sdw = ImageDraw.Draw(slab)
+        tile_w, tile_h = 34, 26
+        for row in range(0, canvas.height // tile_h + 2):
+            for col in range(0, canvas.width // tile_w + 2):
+                x0 = col * tile_w + (12 if row % 2 else 0) - 12
+                y0 = row * tile_h
+                tone = random.choice([(158, 152, 134), (146, 140, 124), (164, 158, 140), (138, 132, 118)])
+                sdw.rounded_rectangle((x0 + 1, y0 + 1, x0 + tile_w - 2, y0 + tile_h - 2), radius=2, fill=(*tone, 255))
+                sdw.line((x0 + 3, y0 + 2, x0 + tile_w - 4, y0 + 2), fill=(182, 176, 156, 160), width=1)
+                sdw.line((x0 + 3, y0 + tile_h - 3, x0 + tile_w - 4, y0 + tile_h - 3), fill=(112, 106, 94, 140), width=1)
+        # 광장 밖은 잘라낸다.
+        mask = Image.new('L', canvas.size, 0)
+        md = ImageDraw.Draw(mask)
+        for y in range(MAPH):
+            for x in range(MAPW):
+                if terrain[y][x] in ('c', 'g'):
+                    md.rectangle((x * CELL_PX, y * CELL_PX, x * CELL_PX + 63, y * CELL_PX + 63), fill=255)
+        slab.putalpha(mask)
+        canvas.alpha_composite(slab)
+        # 타일을 붙인 뒤에는 alpha_composite가 다시 RGB 베이스를 흐리지 않도록 기준 팔레트를 고정한다.
+        grass_base = canvas.copy()
+        paint = ImageDraw.Draw(canvas)
+        yard = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+        yd = ImageDraw.Draw(yard)
+        for _ in range(420):
+            px = random.uniform(12 * CELL_PX, 17 * CELL_PX)
+            py = random.uniform(1 * CELL_PX, 9 * CELL_PX)
+            if terrain[int(py // CELL_PX)][int(px // CELL_PX)] not in ('c', 'g'):
+                continue
+            r = random.uniform(2, 9)
+            yd.ellipse((px - r, py - r * .55, px + r, py + r * .55),
+                       fill=random.choice([(150, 132, 96, 70), (118, 102, 74, 55), (206, 194, 160, 50)]))
+        canvas.alpha_composite(yard)
+        paint = ImageDraw.Draw(canvas)
 
-# 5) 성벽 — 위에서 본 두꺼운 돌벽 + 총안(crenellations). 바닥과 강하게 대비시킨다.
-for y in range(MAPH):
-    for x in range(MAPW):
-        if terrain[y][x] != 'D':
-            continue
-        px, py = x * CELL_PX, y * CELL_PX
-        is_top = y == 0 or terrain[y - 1][x] != 'D'
-        is_bottom = y == MAPH - 1 or terrain[y + 1][x] != 'D'
-        is_left = x == 0 or terrain[y][x - 1] != 'D'
-        is_right = x == MAPW - 1 or terrain[y][x + 1] != 'D'
-        paint.rectangle((px, py, px + 63, py + 63), fill=(82, 84, 82))
-        paint.rectangle((px + 4, py + 4, px + 59, py + 59), fill=(104, 106, 102))
-        # 큰 돌 블록 + 이음매
-        for by in range(py + 6, py + 58, 13):
-            paint.line((px + 5, by, px + 58, by), fill=(78, 80, 78), width=2)
-            off = 0 if (by // 13) % 2 == 0 else 11
-            for bx in range(px + 7 + off, px + 57, 22):
-                paint.line((bx, by, bx, by + 13), fill=(78, 80, 78), width=2)
-                paint.line((bx + 1, by + 1, bx + 1, by + 12), fill=(126, 128, 122), width=1)
-        # 위쪽 총안
-        if is_top:
-            paint.rectangle((px, py, px + 63, py + 11), fill=(228, 224, 208))
-            for bx in range(0, 64, 16):
-                paint.rectangle((px + bx + 2, py + 1, px + bx + 12, py + 14), fill=(248, 244, 228))
-                paint.line((px + bx + 2, py + 14, px + bx + 12, py + 14), fill=(150, 148, 136))
-        # 아래쪽 벽 그림자
-        if is_bottom:
-            paint.rectangle((px, py + 55, px + 63, py + 63), fill=(48, 50, 48))
-            paint.line((px + 1, py + 55, px + 62, py + 55), fill=(160, 158, 146), width=2)
-        if is_left:
-            paint.rectangle((px, py, px + 5, py + 63), fill=(66, 68, 66))
-        if is_right:
-            paint.rectangle((px + 58, py, px + 63, py + 63), fill=(66, 68, 66))
-        # 벽 위 통로의 밝은 줄
-        if not is_top and not is_bottom:
-            paint.line((px + 8, py + 32, px + 55, py + 32), fill=(118, 120, 114), width=2)
+if CHAPTER != 'ch1':
+    # 5) 성벽 — 위에서 본 두꺼운 돌벽 + 총안(crenellations). 바닥과 강하게 대비시킨다.
+    for y in range(MAPH):
+        for x in range(MAPW):
+            if terrain[y][x] != 'D':
+                continue
+            px, py = x * CELL_PX, y * CELL_PX
+            is_top = y == 0 or terrain[y - 1][x] != 'D'
+            is_bottom = y == MAPH - 1 or terrain[y + 1][x] != 'D'
+            is_left = x == 0 or terrain[y][x - 1] != 'D'
+            is_right = x == MAPW - 1 or terrain[y][x + 1] != 'D'
+            paint.rectangle((px, py, px + 63, py + 63), fill=(82, 84, 82))
+            paint.rectangle((px + 4, py + 4, px + 59, py + 59), fill=(104, 106, 102))
+            # 큰 돌 블록 + 이음매
+            for by in range(py + 6, py + 58, 13):
+                paint.line((px + 5, by, px + 58, by), fill=(78, 80, 78), width=2)
+                off = 0 if (by // 13) % 2 == 0 else 11
+                for bx in range(px + 7 + off, px + 57, 22):
+                    paint.line((bx, by, bx, by + 13), fill=(78, 80, 78), width=2)
+                    paint.line((bx + 1, by + 1, bx + 1, by + 12), fill=(126, 128, 122), width=1)
+            # 위쪽 총안
+            if is_top:
+                paint.rectangle((px, py, px + 63, py + 11), fill=(228, 224, 208))
+                for bx in range(0, 64, 16):
+                    paint.rectangle((px + bx + 2, py + 1, px + bx + 12, py + 14), fill=(248, 244, 228))
+                    paint.line((px + bx + 2, py + 14, px + bx + 12, py + 14), fill=(150, 148, 136))
+            # 아래쪽 벽 그림자
+            if is_bottom:
+                paint.rectangle((px, py + 55, px + 63, py + 63), fill=(48, 50, 48))
+                paint.line((px + 1, py + 55, px + 62, py + 55), fill=(160, 158, 146), width=2)
+            if is_left:
+                paint.rectangle((px, py, px + 5, py + 63), fill=(66, 68, 66))
+            if is_right:
+                paint.rectangle((px + 58, py, px + 63, py + 63), fill=(66, 68, 66))
+            # 벽 위 통로의 밝은 줄
+            if not is_top and not is_bottom:
+                paint.line((px + 8, py + 32, px + 55, py + 32), fill=(118, 120, 114), width=2)
 
-# 6) 성문 — 넓은 아치 + 철문 + 문루 + 횃불
-gx = gy = None
-for y in range(MAPH):
-    for x in range(MAPW):
-        if terrain[y][x] == 'g':
-            gx, gy = x, y
-assert gx is not None
-px, py = gx * CELL_PX, gy * CELL_PX
-# 문틀(성벽과 같은 돌)
-paint.rectangle((px, py, px + 63, py + 63), fill=(104, 106, 102))
-paint.rectangle((px + 3, py + 3, px + 60, py + 60), fill=(126, 118, 100))
-# 아치 개구부
-paint.pieslice((px + 7, py + 8, px + 56, py + 58), 180, 360, fill=(26, 22, 18))
-paint.rectangle((px + 7, py + 33, px + 56, py + 60), fill=(26, 22, 18))
-# 철문 격자
-for i in range(5):
-    bx = px + 12 + i * 10
-    paint.line((bx, py + 20, bx, py + 59), fill=(112, 96, 72), width=3)
-for i in range(4):
-    by = py + 28 + i * 9
-    paint.line((px + 9, by, px + 54, by), fill=(112, 96, 72), width=3)
-# 아치 하이라이트
-paint.arc((px + 7, py + 8, px + 56, py + 58), 180, 360, fill=(176, 166, 144), width=3)
-# 문루(위에서 본 나무 판자 지붕)
-paint.rectangle((px - 1, py - 2, px + 64, py + 14), fill=(120, 84, 52))
-for i in range(6):
-    paint.line((px + i * 11, py - 2, px + i * 11, py + 14), fill=(96, 66, 40), width=1)
-paint.rectangle((px - 1, py - 3, px + 64, py + 1), fill=(150, 110, 70))
-# 횃불
-for tx in (px + 2, px + 61):
-    paint.ellipse((tx - 7, py + 16, tx + 7, py + 30), fill=(58, 42, 28))
-    paint.ellipse((tx - 5, py + 11, tx + 5, py + 25), fill=(238, 176, 78))
-    paint.ellipse((tx - 2, py + 14, tx + 2, py + 22), fill=(252, 232, 168))
+    # 6) 성문 — 넓은 아치 + 철문 + 문루 + 횃불
+    gx = gy = None
+    for y in range(MAPH):
+        for x in range(MAPW):
+            if terrain[y][x] == 'g':
+                gx, gy = x, y
+    assert gx is not None
+    px, py = gx * CELL_PX, gy * CELL_PX
+    # 문틀(성벽과 같은 돌)
+    paint.rectangle((px, py, px + 63, py + 63), fill=(104, 106, 102))
+    paint.rectangle((px + 3, py + 3, px + 60, py + 60), fill=(126, 118, 100))
+    # 아치 개구부
+    paint.pieslice((px + 7, py + 8, px + 56, py + 58), 180, 360, fill=(26, 22, 18))
+    paint.rectangle((px + 7, py + 33, px + 56, py + 60), fill=(26, 22, 18))
+    # 철문 격자
+    for i in range(5):
+        bx = px + 12 + i * 10
+        paint.line((bx, py + 20, bx, py + 59), fill=(112, 96, 72), width=3)
+    for i in range(4):
+        by = py + 28 + i * 9
+        paint.line((px + 9, by, px + 54, by), fill=(112, 96, 72), width=3)
+    # 아치 하이라이트
+    paint.arc((px + 7, py + 8, px + 56, py + 58), 180, 360, fill=(176, 166, 144), width=3)
+    # 문루(위에서 본 나무 판자 지붕)
+    paint.rectangle((px - 1, py - 2, px + 64, py + 14), fill=(120, 84, 52))
+    for i in range(6):
+        paint.line((px + i * 11, py - 2, px + i * 11, py + 14), fill=(96, 66, 40), width=1)
+    paint.rectangle((px - 1, py - 3, px + 64, py + 1), fill=(150, 110, 70))
+    # 횃불
+    for tx in (px + 2, px + 61):
+        paint.ellipse((tx - 7, py + 16, tx + 7, py + 30), fill=(58, 42, 28))
+        paint.ellipse((tx - 5, py + 11, tx + 5, py + 25), fill=(238, 176, 78))
+        paint.ellipse((tx - 2, py + 14, tx + 2, py + 22), fill=(252, 232, 168))
 
 # 7) 수림 테두리 — 짙은 바닥 + 실제 나무/수풀 스프라이트
 def env(name, height=64):
@@ -269,7 +303,7 @@ for y in range(MAPH):
             im = im.resize((max(1, round(im.width * sc)), max(1, round(im.height * sc))), Image.LANCZOS)
             canvas.alpha_composite(im, (cx + dx, cy + dy))
 
-# 9) 성 안 황건 진영
+# 9) 조경 소품 — 챕터마다 배치가 다르다.
 def place(name, x, y, height):
     im = Image.open(PACK / 'structures' / name).convert('RGBA')
     r = height / im.height
@@ -281,12 +315,6 @@ def place(name, x, y, height):
     canvas.alpha_composite(im, (int(x), int(y)))
 
 
-place('structure_02.png', 12.55 * CELL_PX, 1.30 * CELL_PX, 54)
-place('structure_05.png', 15.30 * CELL_PX, 1.25 * CELL_PX, 48)
-place('structure_12.png', 16.15 * CELL_PX, 4.55 * CELL_PX, 34)
-place('structure_19.png', 14.10 * CELL_PX, 7.55 * CELL_PX, 44)
-
-
 def banner(px, py, h=52, color=(214, 190, 96)):
     paint.ellipse((px - 8, py - 3, px + 4, py + 4), fill=(30, 42, 30))
     paint.line((px, py, px, py - h), fill=(86, 68, 48), width=3)
@@ -296,35 +324,75 @@ def banner(px, py, h=52, color=(214, 190, 96)):
     paint.ellipse((px - 3, py - h - 4, px + 3, py - h + 2), fill=(214, 188, 112))
 
 
-for bx, by in [(13.05, 2.35), (15.95, 2.55), (12.55, 7.35), (16.45, 7.05)]:
-    banner(bx * CELL_PX, by * CELL_PX)
+def campfire(cfx, cfy):
+    paint.ellipse((cfx - 34, cfy - 12, cfx + 34, cfy + 16), fill=(92, 84, 68))
+    for a in range(12):
+        ang = a / 12 * math.tau
+        paint.ellipse((cfx + math.cos(ang) * 29 - 5, cfy + math.sin(ang) * 13 - 4,
+                       cfx + math.cos(ang) * 29 + 5, cfy + math.sin(ang) * 13 + 4), fill=(154, 146, 124))
+    paint.rectangle((cfx - 15, cfy - 5, cfx + 15, cfy + 2), fill=(100, 74, 48))
+    paint.rectangle((cfx - 12, cfy - 9, cfx + 12, cfy - 3), fill=(130, 96, 60))
+    paint.polygon([(cfx - 11, cfy - 6), (cfx - 2, cfy - 32), (cfx + 7, cfy - 8)], fill=(224, 142, 58))
+    paint.polygon([(cfx - 4, cfy - 9), (cfx + 1, cfy - 23), (cfx + 7, cfy - 9)], fill=(250, 208, 118))
+    for i, (sx, sy, r) in enumerate([(cfx + 2, cfy - 42, 11), (cfx + 12, cfy - 58, 14), (cfx + 5, cfy - 76, 17)]):
+        sm = Image.new('RGBA', (r * 2, r * 2), (0, 0, 0, 0))
+        ImageDraw.Draw(sm).ellipse((0, 0, r * 2, int(r * 1.6)), fill=(216, 216, 206, 30 + i * 8))
+        canvas.alpha_composite(sm.filter(ImageFilter.GaussianBlur(4)), (int(sx - r), int(sy - r)))
 
-# 화톳불
-cfx, cfy = 14.35 * CELL_PX, 4.35 * CELL_PX
-paint.ellipse((cfx - 34, cfy - 12, cfx + 34, cfy + 16), fill=(92, 84, 68))
-for a in range(12):
-    ang = a / 12 * math.tau
-    paint.ellipse((cfx + math.cos(ang) * 29 - 5, cfy + math.sin(ang) * 13 - 4,
-                   cfx + math.cos(ang) * 29 + 5, cfy + math.sin(ang) * 13 + 4), fill=(154, 146, 124))
-paint.rectangle((cfx - 15, cfy - 5, cfx + 15, cfy + 2), fill=(100, 74, 48))
-paint.rectangle((cfx - 12, cfy - 9, cfx + 12, cfy - 3), fill=(130, 96, 60))
-paint.polygon([(cfx - 11, cfy - 6), (cfx - 2, cfy - 32), (cfx + 7, cfy - 8)], fill=(224, 142, 58))
-paint.polygon([(cfx - 4, cfy - 9), (cfx + 1, cfy - 23), (cfx + 7, cfy - 9)], fill=(250, 208, 118))
-for i, (sx, sy, r) in enumerate([(cfx + 2, cfy - 42, 11), (cfx + 12, cfy - 58, 14), (cfx + 5, cfy - 76, 17)]):
-    sm = Image.new('RGBA', (r * 2, r * 2), (0, 0, 0, 0))
-    ImageDraw.Draw(sm).ellipse((0, 0, r * 2, int(r * 1.6)), fill=(216, 216, 206, 30 + i * 8))
-    canvas.alpha_composite(sm.filter(ImageFilter.GaussianBlur(4)), (int(sx - r), int(sy - r)))
 
-# 10) 소품
-for name, x, y, h in [('bandit-barrel.png', 12.15, 5.85, 17), ('bandit-barrel.png', 16.42, 4.05, 16),
-                      ('bandit-wagon.png', 15.65, 5.55, 36)]:
-    p = A / 'props' / name
-    if not p.exists():
-        continue
-    im = Image.open(p).convert('RGBA')
-    r = h / im.height
-    im = im.resize((max(1, round(im.width * r)), h), Image.LANCZOS)
-    canvas.alpha_composite(im, (int(x * CELL_PX), int(y * CELL_PX)))
+if CHAPTER == 'ch1':
+    # 제1장 탁군 평야 — 동쪽 갈대밭 안쪽의 거병 본진. 천막·마차·통 + 깃발.
+    for name, x, y, h in [('bandit-tent.png', 9.55, 1.75, 62), ('bandit-tent-blue.png', 14.45, 2.35, 52),
+                          ('bandit-tent.png', 15.75, 5.15, 48), ('bandit-tent-blue.png', 7.15, 0.35, 44)]:
+        tp = A / 'props' / name
+        if tp.exists():
+            im = Image.open(tp).convert('RGBA')
+            r = h / im.height
+            im = im.resize((max(1, round(im.width * r)), h), Image.LANCZOS)
+            sh = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+            ImageDraw.Draw(sh).ellipse((x * CELL_PX - im.width * .45, y * CELL_PX + h - 7,
+                                        x * CELL_PX + im.width * 1.05, y * CELL_PX + h + 7), fill=(20, 30, 20, 120))
+            canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(3)))
+            canvas.alpha_composite(im, (int(x * CELL_PX), int(y * CELL_PX)))
+    for name, x, y, h in [('bandit-wagon.png', 11.35, 3.55, 34), ('bandit-barrel.png', 12.35, 2.05, 16),
+                          ('bandit-barrel.png', 8.55, 4.05, 15)]:
+        pr = A / 'props' / name
+        if pr.exists():
+            im = Image.open(pr).convert('RGBA')
+            r = h / im.height
+            im = im.resize((max(1, round(im.width * r)), h), Image.LANCZOS)
+            canvas.alpha_composite(im, (int(x * CELL_PX), int(y * CELL_PX)))
+    for bx, by in [(9.05, 2.55), (13.55, 3.35), (14.75, 1.35), (10.55, 4.85)]:
+        banner(bx * CELL_PX, by * CELL_PX, h=48)
+    cfx, cfy = 11.55 * CELL_PX, 2.95 * CELL_PX
+    campfire(cfx, cfy)
+    warm = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(warm).ellipse((cfx - 150, cfy - 120, cfx + 150, cfy + 120), fill=(255, 172, 74, 36))
+    canvas.alpha_composite(warm.filter(ImageFilter.GaussianBlur(38)))
+else:
+    place('structure_02.png', 12.55 * CELL_PX, 1.30 * CELL_PX, 54)
+    place('structure_05.png', 15.30 * CELL_PX, 1.25 * CELL_PX, 48)
+    place('structure_12.png', 16.15 * CELL_PX, 4.55 * CELL_PX, 34)
+    place('structure_19.png', 14.10 * CELL_PX, 7.55 * CELL_PX, 44)
+    for bx, by in [(13.05, 2.35), (15.95, 2.55), (12.55, 7.35), (16.45, 7.05)]:
+        banner(bx * CELL_PX, by * CELL_PX)
+    cfx, cfy = 14.35 * CELL_PX, 4.35 * CELL_PX
+    campfire(cfx, cfy)
+    warm = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(warm).ellipse((cfx - 150, cfy - 120, cfx + 150, cfy + 120), fill=(255, 172, 74, 40))
+    canvas.alpha_composite(warm.filter(ImageFilter.GaussianBlur(38)))
+
+# 10) 소품 — 성 안 마당(제2장)
+if CHAPTER != 'ch1':
+    for name, x, y, h in [('bandit-barrel.png', 12.15, 5.85, 17), ('bandit-barrel.png', 16.42, 4.05, 16),
+                          ('bandit-wagon.png', 15.65, 5.55, 36)]:
+        p = A / 'props' / name
+        if not p.exists():
+            continue
+        im = Image.open(p).convert('RGBA')
+        r = h / im.height
+        im = im.resize((max(1, round(im.width * r)), h), Image.LANCZOS)
+        canvas.alpha_composite(im, (int(x * CELL_PX), int(y * CELL_PX)))
 
 # 11) 빛
 warm = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
@@ -332,12 +400,19 @@ ImageDraw.Draw(warm).ellipse((cfx - 150, cfy - 120, cfx + 150, cfy + 120), fill=
 canvas.alpha_composite(warm.filter(ImageFilter.GaussianBlur(38)))
 light = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
 ld = ImageDraw.Draw(light)
-ld.ellipse((-300, -260, 1000, 700), fill=(255, 242, 200, 22))
-ld.ellipse((620, 160, 1500, 940), fill=(255, 230, 176, 14))
+if CHAPTER == 'ch1':
+    # 오후 햇살이 서쪽에서 비스듬히. 평야는 전체적으로 환하고 노랗다.
+    ld.ellipse((-340, -240, 900, 640), fill=(255, 244, 196, 42))
+    ld.ellipse((520, 220, 1420, 980), fill=(250, 226, 168, 22))
+else:
+    ld.ellipse((-300, -260, 1000, 700), fill=(255, 242, 200, 22))
+    ld.ellipse((620, 160, 1500, 940), fill=(255, 230, 176, 14))
 canvas.alpha_composite(light.filter(ImageFilter.GaussianBlur(80)))
 
-canvas.convert('RGB').save(A / 'plains-map.png', optimize=True)
-print('map', canvas.size)
+canvas.convert('RGB').save(A / OUT_FILE, optimize=True)
+print(CHAPTER, 'map ->', OUT_FILE, canvas.size)
+if '--map-only' in sys.argv:
+    raise SystemExit(0)
 
 # ---------------------------------------------------------------- 유닛 카드
 UNIT_MAP = {
