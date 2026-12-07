@@ -322,3 +322,83 @@ body[data-chapter="ch1"]{--stage-tint:#e9d79b}
   .chapter-modal[open]{max-height:100vh;height:100vh;width:100vw;margin:0}
   .cm-now-track{display:none}
 }
+
+/* ---------- 넓은 전장(제3장 호뢰관) ---------- */
+/* .world는 이제 '지도 전체' 크기(가로 100%·비율 유지)로 두고, 확대는 transform으로만 한다. */
+.map-stage{overflow:hidden;touch-action:none}
+/* 확대 시 지도(.world)가 프레임 밖으로 넘쳐도 그 위에서 시작하는 클릭/드래그를 잡는다 */
+@media(min-width:761px){.world{touch-action:none}}
+.world{inset:auto;left:0;top:0;width:100%;height:auto;aspect-ratio:18 / 10;transform-origin:50% 50%}
+@media(min-width:761px) and (max-width:1000px){.world{width:100%;height:auto}}
+.stage-wide .world{aspect-ratio:28 / 18}
+/* 유닛 크기는 화면 폭이 아니라 지도 칸 크기에 맞춘다(넓은 전장에서 겹침 방지) */
+.unit-token{--token-size:calc(var(--cw, 55px) * .92)}
+@media(max-width:760px){.unit-token{--token-size:calc(var(--cw, 26px) * .95)}}
+
+/* 여포 같은 무쌍 장수 표식 */
+.unit-token.elite{filter:drop-shadow(0 0 4px #e8b86a99)}
+.unit-token.elite .token-role{background:#6c2f24;border-color:#f0c07a}
+.unit-token.elite .token-image img{filter:drop-shadow(0 1px 2px #0a1410cc) saturate(1.08)}
+.unit-token.ally-npc .token-role{background:#2d4c63;border-color:#a9c6dd}
+.unit-token.ally-npc .token-hp>span{background:#7fa8c9}
+
+/* 동맹군 카드 */
+.party-card.support-card{background:linear-gradient(160deg,#1d2a31,#16202a)}
+.party-card.support-card .party-card-number{color:#8fb4c9}
+.party-card.support-card .party-card-role{color:#9db6c4}
+.party-roster{grid-template-columns:repeat(auto-fit,minmax(94px,1fr))}
+
+/* 결과 카드·모달 다중 보스 안내 */
+.unit-token.boss-crown{overflow:visible}
+
+/* 협공(관우·장비 합동 공격) */
+.pop-item.duo{background:linear-gradient(140deg,#6d4a22,#4a3117);border-color:#e8c07a;color:#ffe9bd}
+.pop-item.duo:hover{background:#8a5f2a!important;border-color:#ffd99a!important}
+.joint-banner{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 26px;border:1px solid #e8c07a;
+  background:radial-gradient(ellipse at 50% 50%,#3a2a14e0,#1b140ae6);border-radius:4px;box-shadow:0 6px 24px #0009;
+  animation:joint-pop 1.35s ease-out forwards}
+.joint-banner strong{font-family:var(--serif,inherit);font-size:26px;letter-spacing:3px;color:#ffe9bd;text-shadow:0 0 16px #e8b86a99}
+.joint-banner span{font-size:10px;letter-spacing:2.4px;color:#d9bd8d;text-transform:uppercase}
+@keyframes joint-pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.86)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1.02)}}
+/* 넓은 전장: 칸 크기 대비 좌표계를 유지한 채 유닛을 '실제 칸'에 맞춘다 */
+@media(min-width:761px){
+  .map-frame:not(.is-wide) .unit-token{--token-size:52px}
+  @media(min-width:1600px){.map-frame:not(.is-wide) .unit-token{--token-size:60px}}
+  @media(max-width:1450px){.map-frame:not(.is-wide) .unit-token{--token-size:44px}}
+  @media(max-width:1250px){.map-frame:not(.is-wide) .unit-token{--token-size:38px}}
+  @media(max-width:1000px){.map-frame:not(.is-wide) .unit-token{--token-size:34px}}
+  .stage-wide .unit-token{--token-size:clamp(30px, calc(var(--cw, 42px) * 1.6), 58px)}
+}
+@media(min-width:761px){.map-frame.is-wide{height:auto}}
+@media(max-width:760px){
+  .map-frame:not(.is-wide) .unit-token{--token-size:26px}
+  .stage-wide .map-frame{height:auto}
+  .stage-wide .unit-token{--token-size:clamp(16px, calc(var(--cw, 26px) * 1.02), 42px)}
+}
+
+/* 협공 가능 상태(두 형제가 붙어 있음) — 카드 테두리가 금빛으로 숨쉰다 */
+.party-card.can-duo{box-shadow:inset 0 0 0 1px #e8c07a99,0 0 10px #e8b86a33}
+.party-card.can-duo .party-card-role{color:#f0d39a}
+.party-card.can-duo .party-card-number{color:#f0d39a}
+@keyframes duo-breathe{0%,100%{box-shadow:inset 0 0 0 1px #e8c07a77,0 0 6px #e8b86a22}50%{box-shadow:inset 0 0 0 1px #ffe0a8,0 0 14px #e8b86a55}}
+.party-card.can-duo{animation:duo-breathe 2.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.party-card.can-duo{animation:none}}
+
+/* 넓은 전장: 지도 영역이 가로 폭에 맞춰 높이를 스스로 잡는다(모바일·태블릿 포함) */
+.stage-wide .map-stage{flex:none;aspect-ratio:28 / 18;width:100%;max-height:min(66vh,700px)}
+.stage-wide .world{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto}
+.stage-wide .map-frame{height:auto;max-height:none}
+@media(max-width:760px){.stage-wide .map-stage{max-height:none}}
+/* 아주 넓은 전장: 기본은 전장 전체가 보이도록 맞추고, 확대는 버튼·휠로 */
+
+/* 지도 배치: JS(layoutWorld)가 무대 안에 비율을 맞춰 넣는다. CSS는 무대 높이만 정한다. */
+.stage-wide .map-stage{flex:none;height:min(64vh, 640px)}
+.stage-wide .map-frame{height:auto;max-height:none}
+@media(max-width:1000px){.stage-wide .map-stage{height:auto;aspect-ratio:28 / 18}}
+.stage-wide .world{aspect-ratio:auto}
+/* 넓은 전장: 지도 바깥 여백은 바다 타일 대신 어두운 라운드 */
+.stage-wide .map-stage{background:radial-gradient(ellipse at 50% 45%,#1b2a28,#101a1a 70%);height:min(68vh,660px)}
+
+/* 관문이 열리면 목표 패널의 다이아몬드가 금빛으로 */
+.primary-objective.gate-open .objective-diamond{background:#3a2c12;border-color:#e8c07a;color:#ffe1a8;box-shadow:0 0 14px #e8b86a55}

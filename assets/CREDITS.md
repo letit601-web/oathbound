@@ -1,4 +1,4 @@
-# OATHBOUND — asset credits (Chapter 01 탁군 평야 · Chapter 02 광종성)
+# OATHBOUND — asset credits (Chapter 01 탁군 평야 · Chapter 02 광종성 · Chapter 03 호뢰관)
 
 All art in this prototype comes from the user's selected GitHub collection (`https://github.com/mizael107/2d-assets`) or was generated for this game.
 
@@ -29,7 +29,7 @@ All art in this prototype comes from the user's selected GitHub collection (`htt
 - Repository folders: `fantasy/oga-tent`, `fantasy/oga-tent-green`, `fantasy/oga-caravan`, `fantasy/oga-wooden-barrel`
 
 ## Generated art
-`upgrade_assets.py` also paints the meadow, dirt trail, moat ripples, wall crenellations, gate arch, banners, campfire and light blooms procedurally. The SVG busts in `assets/portraits/` were drawn for this project by `create_assets.py` and are only used as `<img onerror>` fallbacks now.
+`upgrade_assets.py` (chapters 1–2) and `build_hulao.py` (chapter 3, Hulao Gate) paint the meadow, dirt trail, moat ripples, wall crenellations, mountain ridges, gate arch and towers, banners, campfires and light blooms procedurally. The chapter 3 battlefield combines those procedural passes with the same Kenney Medieval RTS / Tiny Town / OpenGameArt CC0 props listed above; no third-party character art is used. The SVG busts in `assets/portraits/` were drawn for this project by `create_assets.py` and are only used as `<img onerror>` fallbacks now.
 
 CC0 reference: https://creativecommons.org/publicdomain/zero/1.0/
 

@@ -2,11 +2,14 @@
 (() => {
   const $ = id => document.getElementById(id);
   const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const MW = 18, MH = 10, CW = 32, W = MW * CW, H = MH * CW;
+  // 지도 크기는 챕터마다 다르다(호뢰관은 28×18). 아래 MW·MH는 현재 챕터 기준으로 갱신된다.
+  const DEFAULT_CW = 32;
+  let MW = 18, MH = 10, CW = DEFAULT_CW, W = MW * CW, H = MH * CW;
   // 그래픽 분위기: 챕터마다 다른 색 그레이딩(따뜻한 아침 / 차가운 성 아래).
   const GRADE = {
     warm: { tone: 'saturate(1.06) brightness(1.01) sepia(.04)', vignette: null, accent: '#e8d190' },
-    cold: { tone: 'saturate(.92) brightness(.97) hue-rotate(3deg)', vignette: null, accent: '#b9c6d4' }
+    cold: { tone: 'saturate(.92) brightness(.97) hue-rotate(3deg)', vignette: null, accent: '#b9c6d4' },
+    dusk: { tone: 'saturate(1.02) brightness(.95) sepia(.10) hue-rotate(-6deg)', vignette: null, accent: '#e0b985' }
   };
   // 공용 지형. 챕터별 지형(성벽 D, 성문 g, 광장 c, 해자 w)은 stage.terrain에 덧붙인다.
   const TERRAIN = {
@@ -16,7 +19,13 @@
     w: { name: '해자', icon: 'link', move: 3, def: -1, evade: 0, desc: '이동력 3 소모, 방어 -1. 기병은 해자를 건널 수 없습니다.' },
     D: { name: '성벽', icon: 'castle', move: '불가', def: 0, evade: 0, desc: '광종성의 성벽. 성문(g)으로만 성 안에 들어갈 수 있습니다.' },
     g: { name: '성문', icon: 'castle', move: 1, def: 1, evade: 0, desc: '광종성 서쪽 성문. 여기로 성 안에 들어갈 수 있습니다.' },
-    c: { name: '성 안 광장', icon: 'flag', move: 1, def: 1, evade: 10, desc: '광종성 안 광장. 방어 +1, 회피 +10%. 사방에 황건의 깃발이 꽂혀 있습니다.' }
+    c: { name: '성 안 광장', icon: 'flag', move: 1, def: 1, evade: 10, desc: '광종성 안 광장. 방어 +1, 회피 +10%. 사방에 황건의 깃발이 꽂혀 있습니다.' },
+    // 호뢰관(제3장)
+    H: { name: '관문 산벽', icon: 'castle', move: '불가', def: 0, evade: 0, desc: '호뢰관의 절벽과 성벽. 관문(p)으로만 통과할 수 있습니다.' },
+    p: { name: '호뢰관문', icon: 'castle', move: 2, def: 1, evade: 0, desc: '호뢰관의 성문. 좁은 관문 하나로 관중으로 들어갑니다. 이동력 2, 방어 +1.' },
+    b: { name: '관문 마당', icon: 'flag', move: 1, def: 1, evade: 5, desc: '동탁군이 진을 친 관문 마당. 방어 +1, 회피 +5%.' },
+    M: { name: '산길', icon: 'tree', move: 2, def: 0, evade: 10, desc: '험준한 산길. 이동력 2, 회피 +10%. 기병도 이 길을 오를 수 있습니다.' },
+    v: { name: '산봉우리', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '깎아지른 봉우리. 어떤 장수도 넘을 수 없습니다.' }
   };
 
   // ---------------------------------------------------------------- 장수 카탈로그
@@ -28,7 +37,7 @@
     guanyu:   ['관우', 'GUAN YU', '의절의 기병', 'horse', 29, 16, 6, 9, 5, [1, 1], { mounted: true, shortRole: '기병', level: 3, bio: '청룡언월도를 든 기병. 형제에 대한 의리가 깊다.' }],
     zhangfei: ['장비', 'ZHANG FEI', '맹렬한 창병', 'skill', 36, 18, 4, 5, 4, [1, 1], { shortRole: '창병', level: 3, bio: '장팔사모를 휘두르는 맹장. 성난 고함 한 번이면 적진이 흔들린다.' }],
     luzhi:    ['노식', 'LU ZHI', '학식의 힐러', 'heart', 22, 6, 4, 6, 4, [1, 1], { support: true, heal: 12, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노장. 부상병을 거두며 의병을 이끈다.' }],
-    gongsun:  ['공손찬', 'GONGSUN ZAN', '백마의 기병 · 자동', 'horse', 30, 14, 5, 10, 6, [1, 1], { npc: true, support: true, mounted: true, shortRole: '기병', level: 5, bio: '백마를 타고 황건을 몰아낸 유주 자사. 맹렬하지만 혼자만 빠르다.' }],
+    gongsun:  ['공손찬', 'GONGSUN ZAN', '백마의 기병 · 자동', 'horse', 30, 14, 6, 10, 6, [1, 1], { npc: true, support: true, mounted: true, shortRole: '기병', level: 6, bio: '백마를 타고 황건을 몰아낸 유주 자사. 맹렬하지만 혼자만 빠르다.' }],
     // 황건적 본대 — 광종성
     jiao:   ['장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 40, 11, 5, 7, 4, [1, 2], { team: 'e', magic: true, level: 8, shortRole: '대현량사' }],
     liang:  ['장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 46, 12, 4, 5, 0, [1, 2], { team: 'e', boss: true, level: 7, shortRole: '인공장군' }],
@@ -44,14 +53,28 @@
     bandit2:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
     bandit3:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
     archer1:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', level: 3, shortRole: '궁병' }],
-    archer2:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', level: 3, shortRole: '궁병' }]
+    archer2:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', level: 3, shortRole: '궁병' }],
+    // 동맹군 — 호뢰관(제3장). 아군 페이즈에 자동으로 싸우는 지원 부대.
+    yuanshao: ['원소', 'YUAN SHAO', '하내 명문 · 창병', 'spear', 34, 13, 6, 6, 4, [1, 1], { npc: true, support: true, level: 6, shortRole: '창병', bio: '명문 원씨의 장남. 관도에서 조조와 겨룰 인물이지만, 지금은 동탁을 함께 칩니다.' }],
+    caocao:   ['조조', 'CAO CAO', '난세의 검병', 'sword', 33, 14, 6, 8, 5, [1, 1], { npc: true, support: true, level: 5, shortRole: '검병', bio: '탁군에서 의병을 일으킨 검병. 호뢰관에서 여포를 막아서는 결단을 내립니다.' }],
+    sunjian:  ['손견', 'SUN JIAN', '호랑이의 기병', 'horse', 36, 14, 6, 8, 6, [1, 1], { npc: true, support: true, mounted: true, level: 6, shortRole: '기병', bio: '강동의 호랑이. 산길을 타고 관문 뒤편까지 파고듭니다.' }],
+    yuanshu:  ['원술', 'YUAN SHU', '원씨의 궁병', 'bow', 26, 11, 4, 5, 4, [2, 2], { npc: true, support: true, level: 4, shortRole: '궁병', bio: '원씨 집안의 후계자. 뒤에서 활을 쏘는 것을 좋아합니다.' }],
+    // 동탁군 — 호뢰관
+    hudong:   ['동탁', 'DONG ZHUO', '서량의 폭군', 'crown', 64, 16, 8, 6, 3, [1, 1], { team: 'e', boss: true, level: 9, shortRole: '서량의 폭군', bio: '한실을 쥐락펴락하는 서량의 군벌. 관문 뒤에서 여포를 부립니다.' }],
+    lvbu:     ['여포', 'LÜ BU', '무쌍의 장수 · 천하제일', 'sword', 74, 20, 9, 11, 6, [1, 1], { team: 'e', boss: true, elite: true, level: 12, shortRole: '천하무쌍', bio: '인중여포. 마중적토. 홀로 덤비는 장수는 반격 두 번에 쓰러집니다. 관우와 장비의 협공이 답입니다.' }],
+    huaxiong: ['화웅', 'HUA XIONG', '관문의 선봉', 'shield', 40, 13, 6, 6, 4, [1, 1], { team: 'e', boss: true, guardFront: true, level: 6, shortRole: '관문 선봉', bio: '호뢰관 앞을 막아선 서량의 선봉장. 관문을 지키는 첫 번째 벽입니다.' }],
+    lisu:     ['이유', 'LI SU', '동탁군 · 모사 검병', 'wand', 30, 11, 5, 7, 5, [1, 2], { team: 'e', magic: true, level: 6, shortRole: '모사' }],
+    lijue:    ['이각', 'LI JUE', '동탁군 · 기병', 'horse', 32, 12, 5, 7, 6, [1, 1], { team: 'e', mounted: true, level: 6, shortRole: '기병' }],
+    guosi:    ['곽사', 'GUO SI', '동탁군 · 기병', 'horse', 30, 11, 5, 7, 6, [1, 1], { team: 'e', mounted: true, level: 5, shortRole: '기병' }]
   };
   // 초상화(카드·토큰)는 같은 병종끼리 공유한다.
   const PORTRAIT = {
     liubei: 'liubei', guanyu: 'guanyu', zhangfei: 'zhangfei', luzhi: 'luzhi', gongsun: 'gongsun',
     jiao: 'jiao', liang: 'liang', bao: 'bao', bozai: 'bozai',
     elite1: 'elite', elite2: 'archer', elite3: 'elite',
-    deng: 'elite', zhengyuan: 'liang', bandit1: 'elite', bandit2: 'elite', bandit3: 'elite', archer1: 'archer', archer2: 'archer'
+    deng: 'elite', zhengyuan: 'liang', bandit1: 'elite', bandit2: 'elite', bandit3: 'elite', archer1: 'archer', archer2: 'archer',
+    yuanshao: 'zhangfei', caocao: 'liubei', sunjian: 'gongsun', yuanshu: 'archer',
+    hudong: 'liang', lvbu: 'guanyu', huaxiong: 'bao', lisu: 'jiao', lijue: 'guanyu', guosi: 'gongsun'
   };
   const unitDef = (id, snap = null, stage = null) => {
     const d = DEFS[id];
@@ -72,7 +95,8 @@
         const blocked = !(x >= 0 && x < MW && y >= 0 && y < MH) || ['#', 'D'].includes(stage.map[y]?.[x]);
         return blocked ? { x: spawn[1], y: spawn[2] } : { x, y };
       })(),
-      hp: snap.hp === 0 ? 0 : Math.min(base.max, Math.max(1, Number.isFinite(snap.hp) ? snap.hp : base.max)),
+      max: Number.isFinite(snap.max) && snap.max >= base.max ? snap.max : base.max,
+      hp: snap.hp === 0 ? 0 : Math.max(1, Math.min(Number.isFinite(snap.max) && snap.max >= base.max ? snap.max : base.max, Number.isFinite(snap.hp) ? snap.hp : base.max)),
       level: Number.isFinite(snap.level) ? snap.level : base.level,
       exp: Number.isFinite(snap.exp) ? snap.exp : 0,
       gains: snap.gains && typeof snap.gains === 'object' ? { ...snap.gains } : {}
@@ -85,7 +109,9 @@
     guanyu: { hp: 70, atk: 55, def: 40, spd: 40 },
     zhangfei: { hp: 85, atk: 60, def: 30, spd: 30 },
     luzhi: { hp: 40, atk: 25, def: 35, spd: 30 },
-    gongsun: { hp: 65, atk: 50, def: 40, spd: 55 }
+    gongsun: { hp: 65, atk: 50, def: 40, spd: 55 },
+    yuanshao: { hp: 55, atk: 40, def: 35, spd: 40 }, caocao: { hp: 60, atk: 50, def: 45, spd: 50 },
+    sunjian: { hp: 65, atk: 50, def: 35, spd: 55 }, yuanshu: { hp: 40, atk: 30, def: 25, spd: 30 }
   };
   const growthOf = u => GROWTHS[u.id] || { hp: 55, atk: 45, def: 30, spd: 45 };
   const EXP_MAX = 100, LEVEL_MAX = 40, CHAPTER_MAX = 30;
@@ -202,9 +228,77 @@
       outcome: [
         ['쌍두목 격파', '장보와 장량이 쓰러지고 광종성의 성문이 열렸습니다.'],
         ['황건 본대 붕괴', '성 안에 의병의 깃발이 섭니다.'],
-        ['스토리 모드 예고', '훗날 두 챕터는 하나의 이야기로 이어집니다.']
+        ['스토리 모드 예고', '훗날 챕터들은 하나의 이야기로 이어집니다.']
       ]
     }
+    ,{
+      id: 'ch3', no: '03', en: 'THE GATE OF HULAO', ko: '제3장 · 호뢰관 전투', title: '호뢰관', subtitle: '여포와의 대결 · 인중여포 마중적토',
+      brief: '동탁이 호뢰관에 성을 쌓고 천하를 흔듭니다. 원소가 모은 동맹군과 함께 관문을 열어야 하지만, 그 앞에는 무쌍의 여포가 서 있습니다.',
+      location: ['호뢰관', '동맹군 진지'], weather: '모래바람', grade: 'dusk', icon: 'castle', image: 'assets/plains-ch3.png',
+      map: [
+        '############################',
+        '#vvvvvvvvvvvvvvvvvvvvvvvvvv#',
+        '#vvvvvvvv..........H.vvvvvv#',
+        '#vvvvvvvv..........H.vvvvvv#',
+        '#..................H.....vv#',
+        '#..................H.bbbbbb#',
+        '#........MMMMM.....H.bbbbbb#',
+        '#.............MM...H.bbbbbb#',
+        '#............MM.MM.H.bbbbbb#',
+        '#...f.f......MMMMMMp.bbbbbb#',
+        '#..f.f..f....MMMMMMH.bbbbbb#',
+        '#....f.f.MMMM......H.bbbbbb#',
+        '#...f..............H.bbbbbb#',
+        '#.....f............H.....vv#',
+        '#vvvvvvvv..........H.vvvvvv#',
+        '#vvvvvvvv..........H.vvvvvv#',
+        '#vvvvvvvvvvvvvvvvvvvvvvvvvv#',
+        '############################'
+      ],
+      labels: [
+        { cls: 'plains-label', ko: '호뢰관', en: 'Hulao Gate', at: [36, 56] },
+        { cls: 'forest-label', ko: '관서 갈대밭', en: 'Reed Flat', at: [7, 62] },
+        { cls: 'kingdom-label', ko: '호뢰관 · 동탁군 본진', icon: 'flag', at: [79, 20] },
+        { cls: 'landing-label', ko: '동맹군 진지', icon: 'flag', at: [14, 88] }
+      ],
+      units: [
+        // 출격 3인
+        ['liubei', 3, 9], ['guanyu', 4, 10], ['zhangfei', 5, 9],
+        // 동맹군(자동)
+        ['gongsun', 2, 12], ['yuanshao', 3, 9], ['caocao', 4, 7], ['sunjian', 6, 7], ['yuanshu', 5, 12],
+        // 동탁군
+        ['huaxiong', 21, 6], ['hudong', 24, 9], ['lvbu', 23, 7],
+        ['lisu', 22, 11], ['lijue', 25, 10], ['guosi', 23, 11]
+      ],
+      party: ['liubei', 'guanyu', 'zhangfei'],
+      bosses: ['huaxiong', 'hudong', 'lvbu'],
+      midboss: 'huaxiong', boss: ['lvbu'], bossName: '여포 격파',
+      bossLine: '화웅을 베어 관문을 열고, 마지막에 무쌍의 여포를 꺾습니다.',
+      defeat: ['liubei'],
+      winTitle: '호뢰관에 동맹의 깃발이 서다', winHead: '여포가 물러섰습니다.', winEmblem: 'crown',
+      loseTitle: '관문은 열리지 않았다', loseHead: '유비가 쓰러졌습니다.', winLog: '여포를 몰아내고 호뢰관을 열었습니다.',
+      goalNote: '승리: 화웅 → 동탁 → 여포 격파',
+      storyQuote: '관문 하나를 열면,<br>천하의 형세가 뒤집힌다.',
+      storyTitle: '호뢰관, 열여덟 제후의 관문',
+      story: [
+        ['동맹군, 호뢰관에 모이다', '동탁이 낙양에서 한실을 흔들자 원소가 열여덟 제후를 모읍니다. 조조·손견·원술·공손찬이 깃발을 세우고, 유비의 세 형제도 그 대열에 섭니다.'],
+        ['관문 앞의 선봉장', '호뢰관 문을 지키는 것은 서량의 선봉장 화웅. 그 뒤에는 폭군 동탁, 그리고 인중여포가 버티고 있습니다.'],
+        ['무쌍의 여포', '여포는 일반 두목과 차원이 다릅니다. 관우와 장비가 동시에 덤벼드는 합동 공격만이 그를 흔들 수 있습니다.']
+      ],
+      guide: [
+        ['grass', '평야 · 진군로', '이동력 1. 동쪽 관문으로 진격하세요. 갈대밭에서 병력을 모으면 회피 +15%.'],
+        ['tree', '갈대밭 · 엄폐', '이동력 2, 회피 +15%. 화웅의 반격을 피하기 좋습니다.'],
+        ['link', '산길 · 좁은 길', '이동력 2, 회피 +10%. 관문으로 가는 길이 하나로 모입니다.'],
+        ['castle', '호뢰관문 · 하나뿐인 입구', '이동력 2, 방어 +1. 관문을 지나는 순간 동탁군이 몰려듭니다.']
+      ],
+      tips: ['화웅을 먼저 베어 관문을 열면 동탁이 드러납니다.', '여포는 체력 96·공격 24. 관우·장비가 붙어서 협공하면 한 턴에 두 번씩 베어낼 수 있습니다.'],
+      outcome: [
+        ['화웅 격파', '관문을 지키던 선봉장이 쓰러집니다.'],
+        ['여포 퇴각', '마중적토가 북쪽으로 달아나고 호뢰관 문이 열립니다.'],
+        ['동맹의 균열', '동탁은 낙양으로 물러나지만, 제후들의 속내가 갈라지기 시작합니다.']
+      ]
+    }
+
   ];
   const DEFAULT_CHAPTER = 'ch2';
   const chapterById = id => CHAPTERS.find(c => c.id === id) || null;
@@ -233,23 +327,24 @@
     || CHAPTERS.filter(c => chapterProgress(c.id).save && validSave(c, chapterProgress(c.id).save)).pop()
     || CHAPTERS.filter(c => c.id === DEFAULT_CHAPTER)[0] || CHAPTERS[0];
   // 세이브 검증: 그 챕터의 유닛이 전부 있고, 걷거나 설 수 있는 칸에 있습니다.
+  const stageSize = stage => ({ w: Math.max(...stage.map.map(r => r.length)), h: stage.map.length });
   function validSave(stage, saved) {
     if (!saved || saved.version !== 8 || saved.chapter !== stage.id) return false;
     if (!Array.isArray(saved.units) || saved.units.length !== stage.units.length || saved.over) return false;
     return saved.units.every(u => Number.isFinite(u.hp) && u.hp >= 0
-      && Number.isFinite(u.x) && Number.isFinite(u.y) && u.x >= 0 && u.x < MW && u.y >= 0 && u.y < MH
+      && Number.isFinite(u.x) && Number.isFinite(u.y) && u.x >= 0 && u.x < stageSize(stage).w && u.y >= 0 && u.y < stage.map.length
       && stage.units.some(([id]) => id === u.id));
   }
   const hashChapter = chapterById((location.hash || '').replace('#', ''));
   let STAGE = hashChapter || bootChapter();
   let MAP = STAGE.map;
   // 챕터마다 같은 글자라도 의미가 다를 수 있다(제1장의 'c'는 거병 본진, 제2장은 성 안 광장).
-  const CHAPTER_TERRAIN = stage => ({
-    ...TERRAIN,
-    ...(stage.id === 'ch1' ? {
-      c: { name: '거병 본진', icon: 'flag', move: 1, def: 1, evade: 10, desc: '황건 거병의 본진. 방어 +1, 회피 +10%. 천막과 깃발이 둘러싸고 있습니다.' }
-    } : {})
-  });
+  const CHAPTER_TERRAIN = stage => {
+    const base = { '.': TERRAIN['.'], f: TERRAIN.f, '#': TERRAIN['#'] };
+    if (stage.id === 'ch1') return { ...base, c: { name: '거병 본진', icon: 'flag', move: 1, def: 1, evade: 10, desc: '황건 거병의 본진. 방어 +1, 회피 +10%. 천막과 깃발이 둘러싸고 있습니다.' } };
+    if (stage.id === 'ch3') return { ...base, w: TERRAIN.w, H: TERRAIN.H, p: TERRAIN.p, b: TERRAIN.b, M: TERRAIN.M, v: TERRAIN.v };
+    return { ...base, w: TERRAIN.w, D: TERRAIN.D, g: TERRAIN.g, c: TERRAIN.c };
+  };
   let TERRAIN_AT = CHAPTER_TERRAIN(STAGE);
   const freshState = (restore = true) => {
     const record = chapterProgress(STAGE.id);
@@ -263,14 +358,17 @@
       logs: saved ? (saved.logs || []) : [{ turn: 1, msg: `${STAGE.location[0]} 아래에 당도했습니다. ${STAGE.brief}` }]
     };
   };
-  let SAVED_AT_BOOT = validSave(STAGE, chapterProgress(STAGE.id).save);
+  let SAVED_AT_BOOT = !hashChapter && validSave(STAGE, chapterProgress(STAGE.id).save);
   let S = freshState();
   // 챕터별 조회 헬퍼
   const PARTY_IDS = () => STAGE.party;
   const BOSS_IDS = () => STAGE.boss;
   const DEFEAT_IDS = () => STAGE.defeat;
   const chapterUnits = () => STAGE.units.map(([id]) => id);
-  const canvas = $('tacticalOverlay'), ctx = canvas.getContext('2d'); ctx.scale(2, 2);
+  // 좁은 카드용 짧은 병종 이름(정의의 shortRole이 길면 다듬는다).
+  const SHORT_ROLE = { lvbu: '무쌍', hudong: '군주', huaxiong: '선봉', lisu: '모사', lijue: '기병', guosi: '기병' };
+  const shortRoleOf = u => SHORT_ROLE[u.id] || u.shortRole || '';
+  const canvas = $('tacticalOverlay'); let ctx = canvas.getContext('2d'); ctx.scale(2, 2);
   const unitNodes = new Map(); let toastTimer, hintTimer, audioContext, panDrag = null, suppressClickUntil = 0;
   const alive = () => S.units.filter(u => u.hp > 0);
   const allies = () => alive().filter(u => u.team === 'p');
@@ -285,6 +383,25 @@
   const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   const inRange = (u, n) => n >= u.range[0] && n <= u.range[1];
   const keyOf = (x, y) => `${x},${y}`;
+  // 챕터 지도 크기(행/열)를 읽어 전역 크기 변수를 갱신한다.
+  function applyStageSize(stage) {
+    const sw = stageSize(stage).w;
+    document.body.classList.toggle('stage-wide', sw > 18);
+    document.body.classList.toggle('stage-xl', sw > 22);
+    document.querySelector('.map-frame')?.classList.toggle('is-wide', stageSize(stage).w > 18);
+    const { w, h } = stageSize(stage);
+    MW = w; MH = h;
+    CW = Math.max(20, Math.min(DEFAULT_CW, Math.round(1200 / w)));
+    W = MW * CW; H = MH * CW;
+    const canvas = $('tacticalOverlay');
+    canvas.width = W * 2; canvas.height = H * 2;
+    const c2 = canvas.getContext('2d'); c2.setTransform(1, 0, 0, 1, 0, 0); c2.scale(2, 2);
+    ctx = c2;
+    document.documentElement.style.setProperty('--cw', `${CW}px`);
+
+  }
+  // 마우스 좌표 → 칸 좌표 (캔버스 내부 좌표계 기준)
+  const cellFromXY = (px, py) => [Math.floor(px / CW), Math.floor(py / CW)];
   const delay = ms => new Promise(r => setTimeout(r, settings.motion ? ms : Math.min(ms, 30)));
   const fmtRange = u => u.range[0] === u.range[1] ? u.range[0] : `${u.range[0]}–${u.range[1]}`;
   // 카드/토큰 아트: pixel_units.py가 만든 PNG. 없으면 SVG 초상화로 대체합니다.
@@ -384,13 +501,16 @@
   }
   function terrainAt(x, y) { return TERRAIN_AT[MAP[y]?.[x]] || TERRAIN_AT['.']; }
   // 성벽은 성문으로만 통과할 수 있습니다. 벽 타일('D')은 어떤 방식으로도 넘을 수 없습니다.
-  const isWall = (x, y) => MAP[y]?.[x] === 'D';
-  const isClosedTile = (x, y) => { const t = MAP[y]?.[x]; return t === 'D' || t === '#'; };
+  const WALL_TILES = new Set(['D', 'H', 'v']);
+  const isWall = (x, y) => WALL_TILES.has(MAP[y]?.[x]);
+  const isClosedTile = (x, y) => { const t = MAP[y]?.[x]; return t === '#' || WALL_TILES.has(t); };
   function moveCost(u, x, y) {
     const t = MAP[y][x];
-    if (t === '#' || t === 'D') return Infinity;   // 수림과 성벽은 통과 불가 (성문은 'g')
+    if (t === '#' || WALL_TILES.has(t)) return Infinity;   // 수림·성벽·산벽은 통과 불가 (성문은 'g'·'p')
     if (t === 'w') return u.mounted ? Infinity : 3;   // 해자는 기병이 건널 수 없다
     if (t === 'f') return u.mounted ? 3 : 2;
+    if (t === 'M') return u.mounted ? 2 : 3;          // 산길은 기병이 더 수월하다
+    if (t === 'p') return 2;                           // 관문은 좁고 느리다
     return 1;
   }
   function reachable(u) {
@@ -422,12 +542,14 @@
         node.innerHTML = `<span class="token-image"><img src="${tokenArt(u)}" ${fallbackArt(u)} alt="" draggable="false"></span><span class="selection-arrow"></span><span class="token-hp"><span></span><i></i></span><span class="token-role">${icon(u.roleIcon)}</span>${u.boss ? `<span class="boss-crown">${icon('crown')}</span>` : ''}`;
         $('units').append(node); unitNodes.set(u.id, node);
       }
-      node.className = `unit-token ${u.team === 'e' ? 'enemy' : 'ally'}${S.selected === u.id ? ' selected' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' dead' : ''}`;
+      node.className = `unit-token ${u.team === 'e' ? 'enemy' : u.npc ? 'ally ally-npc' : 'ally'}${u.elite ? ' elite' : ''}${S.selected === u.id ? ' selected' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' dead' : ''}`;
       if (['attack', 'forecast'].includes(S.mode) && u.team === 'e' && selected() && inRange(selected(), dist(selected(), u))) node.classList.add('targetable');
       if (S.mode === 'heal' && u.team === 'p' && selected() && u.hp < u.max && dist(selected(), u) <= healRange(selected())) node.classList.add('healable');
       node.style.left = `${(u.x + .5) / MW * 100}%`; node.style.top = `${(u.y + .5) / MH * 100}%`;
       node.style.zIndex = String(u.y + (S.selected === u.id ? 30 : 1));
       node.querySelector('.token-hp>span').style.width = `${u.hp / u.max * 100}%`;
+      const crown = node.querySelector('.boss-crown');
+      if (crown) crown.hidden = !(u.boss || u.elite);
       node.setAttribute('aria-label', `${u.team === 'e' ? '적' : u.npc ? '아군 NPC' : '아군 장수'} ${u.name}, ${u.role}, HP ${u.hp}/${u.max}${u.done ? ', 행동 완료' : ''}`);
       node.setAttribute('title', `${u.name} · ${u.shortRole} | Lv.${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')} | HP ${u.hp}/${u.max}`);
       node.setAttribute('aria-pressed', S.selected === u.id ? 'true' : 'false');
@@ -435,9 +557,13 @@
     }
   }
   function renderRoster() {
+    const supportIds = STAGE.units.map(([id]) => id).filter(id => { const u = getUnit(id); return u && u.team === 'p' && u.npc; });
     $('partyRoster').innerHTML = PARTY_IDS().map((id, index) => {
       const u = getUnit(id);
-      return `<button class="party-card${S.focused === id ? ' active' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' fallen' : ''}" data-ally="${id}" title="${u.name} 선택 (${index + 1})" aria-label="${u.name} 선택, ${u.shortRole}, HP ${u.hp}/${u.max}"><span class="party-card-number">0${index + 1}</span><span class="party-avatar"><img src="${tokenArt(u)}" ${fallbackArt(u)} alt=""></span><span class="party-card-copy"><span class="party-card-name">${u.name}${u.lord ? icon('crown') : ''}<em class="party-card-lv">Lv.${u.level}</em></span><span class="party-card-role">${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.shortRole}</span><span class="party-mini-hp"><span class="mini-bar"><i style="width:${u.hp / u.max * 100}%"></i></span>${u.hp}<span style="opacity:.45">/${u.max}</span></span></span></button>`;
+      return `<button class="party-card${S.focused === id ? ' active' : ''}${duoReady(u) ? ' can-duo' : ''}${u.done ? ' acted' : ''}${u.hp <= 0 ? ' fallen' : ''}" data-ally="${id}" title="${u.name} 선택 (${index + 1})" aria-label="${u.name} 선택, ${u.shortRole}, HP ${u.hp}/${u.max}"><span class="party-card-number">0${index + 1}</span><span class="party-avatar"><img src="${tokenArt(u)}" ${fallbackArt(u)} alt=""></span><span class="party-card-copy"><span class="party-card-name">${u.name}${u.lord ? icon('crown') : ''}<em class="party-card-lv">Lv.${u.level}</em></span><span class="party-card-role">${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : shortRoleOf(u)}</span><span class="party-mini-hp"><span class="mini-bar"><i style="width:${u.hp / u.max * 100}%"></i></span>${u.hp}<span style="opacity:.45">/${u.max}</span></span></span></button>`;
+    }).join('') + supportIds.map((id, index) => {
+      const u = getUnit(id);
+      return `<button class="party-card support-card${u.done ? ' acted' : ''}${u.hp <= 0 ? ' fallen' : ''}" data-ally="${id}" title="${u.name} · 동맹군 자동" aria-label="동맹군 ${u.name}, ${shortRoleOf(u)}, HP ${u.hp}/${u.max}"><span class="party-card-number">盟${index + 1}</span><span class="party-avatar"><img src="${tokenArt(u)}" ${fallbackArt(u)} alt=""></span><span class="party-card-copy"><span class="party-card-name">${u.name}<em class="party-card-lv">Lv.${u.level}</em></span><span class="party-card-role">${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : shortRoleOf(u)}</span><span class="party-mini-hp"><span class="mini-bar" style="width:${Math.round(u.hp / u.max * 26)}px"></span><em>${u.hp} / ${u.max}</em></span></span></button>`;
     }).join('');
     const ready = allyFighters().filter(u => !u.done).length;
     $('partyCount').innerHTML = `${allyFighters().length} <i>/ ${PARTY_IDS().length}</i>${npcAllies().length ? `<em class="party-support">+자동 지원 ${npcAllies().length}</em>` : ''}`;
@@ -446,7 +572,10 @@
   }
   function stat(a, d) {
     const terrain = terrainAt(d.x, d.y), armor = d.def + terrain.def;
-    const damage = Math.max(0, a.atk - (a.magic ? Math.floor(armor / 2) : armor));
+    // 여포 같은 무쌍 장수는 받는 피해가 2 줄어든다.
+    let damage = Math.max(0, a.atk - (a.magic ? Math.floor(armor / 2) : armor));
+    if (d.elite) damage = Math.max(0, damage - 2);
+    if (a.elite) damage += 2;
     let hit = Math.max(40, Math.min(100, 88 + (a.spd - d.spd) * 3 - terrain.evade));
     let crit = Math.max(0, Math.min(30, 4 + (a.spd - d.spd)));
     return { damage, hit, crit };
@@ -454,6 +583,7 @@
   function attackPlan(a, d) {
     const list = [[a, d]], n = dist(a, d);
     if (inRange(d, n)) list.push([d, a]);
+    if (d.elite && inRange(d, n)) list.push([d, a]);   // 무쌍의 반격은 두 번
     if (a.spd >= d.spd + 4) list.push([a, d]);
     else if (d.spd >= a.spd + 4 && inRange(d, n)) list.push([d, a]);
     return list;
@@ -461,6 +591,16 @@
   function simulate(a, d) {
     const ap = stat(a, d), dp = stat(d, a);
     let ha = a.hp, hd = d.hp, countA = 0, countD = 0;
+    if (S.mode === 'joint' && duoReady(a)) {
+      // 협공: 관우·장비가 각각 한 번씩, 반격은 한 번만.
+      const mate = getUnit(duoPartner(a.id)), mp = stat(mate, d);
+      for (const [attacker] of [[a, d], [mate, d]]) {
+        if (ha <= 0 || hd <= 0) break;
+        hd = Math.max(0, hd - (attacker.id === a.id ? ap : mp).damage); countA++;
+      }
+      if (hd > 0 && inRange(d, dist(d, mate))) { ha = Math.max(0, ha - dp.damage); countD++; }
+      return { ap, dp, countA, countD, afterA: ha, afterD: hd, joint: true };
+    }
     for (const [attacker] of attackPlan(a, d)) {
       if (ha <= 0 || hd <= 0) break;
       if (attacker.id === a.id) { hd = Math.max(0, hd - ap.damage); countA++; } else { ha = Math.max(0, ha - dp.damage); countD++; }
@@ -478,21 +618,48 @@
     const isActing = selected() && selected().id === u.id && S.phase === 'p' && !S.over;
     const action = isActing && S.mode === 'action';
     const forecasting = isActing && S.mode === 'forecast' && getUnit(S.target)?.hp > 0;
-    const attackMode = isActing && S.mode === 'attack';
+    const attackMode = isActing && (S.mode === 'attack' || S.mode === 'joint');
     const healMode = isActing && S.mode === 'heal';
     panel.className = `unit-panel panel${forecasting ? ' has-forecast' : ''}`;
     const place = terrainAt(u.x, u.y);
-    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.support ? 'ALLIED SUPPORT' : 'SWORN BROTHERS') : 'YELLOW TURBAN'}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
+    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.support ? 'ALLIED SUPPORT' : 'SWORN BROTHERS') : (u.elite ? 'UNMATCHED WARRIOR' : u.boss ? 'DONG ZHOU' : 'DONG ZHUO ARMY')}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
     // 행동 메뉴(공격/스킬/아이템/대기)는 지도 위 캐릭터 옆 창(#actionMenu)에서 처리합니다.
     if ($('cancelAction')) $('cancelAction').onclick = cancelAction;
     if ($('confirmAttack')) $('confirmAttack').onclick = confirmAttack;
   }
   // 이동 후 행동 메뉴: 공격 / 스킬 / 아이템 / 대기. 사거리 안에 적이 없으면 공격·스킬은 회색(비활성) 처리하고, 치유사의 스킬(치유)만 예외로 항상 활성.
+  // ---------------------------------------------------------------- 합동 공격
+  // 관우와 장비가 인접해 있고(!done) 같은 적이 두 사람의 사거리 안에 있으면 협공을 쓸 수 있다.
+  // 두 사람이 함께 달려들어 각자 한 번씩 베고, 반격은 한 번만 받는다(여포전의 핵심).
+  const DUO_IDS = ['guanyu', 'zhangfei'];
+  const duoPartner = id => DUO_IDS.find(x => x !== id);
+  const duoReady = u => {
+    if (STAGE.id !== 'ch3' || !DUO_IDS.includes(u.id) || u.npc || u.done) return false;
+    const mate = getUnit(duoPartner(u.id));
+    return !!(mate && mate.hp > 0 && !mate.done && dist(u, mate) === 1);
+  };
+  // 대상은 내 사거리 안, 동생은 한 걸음 달려들 수 있는 거리(사거리+1)면 협공 성립.
+  const duoFoes = u => {
+    if (!duoReady(u)) return [];
+    const mate = getUnit(duoPartner(u.id));
+    return targets(u).filter(d => dist(mate, d) <= mate.range[1] + 1);
+  };
+  const duoReadyAny = () => DUO_IDS.some(id => { const u = getUnit(id); return u && duoReady(u) && duoFoes(u).length > 0; });
+  function enterJoint() {
+    const u = selected(); if (!u || S.busy) return;
+    if (!duoReady(u)) return notify('관우와 장비가 인접해 있어야 협공할 수 있습니다.');
+    if (!duoFoes(u).length) return notify('관우·장비가 함께 덤빌 수 있는 적이 없습니다. 두 사람을 나란히 붙여 적에게 접근하세요.');
+    S.mode = 'joint'; S.target = null; S.previewId = null; S.focused = u.id; S.threatFocus = null;
+    notify('관우·장비가 함께 달려들 적을 고르세요. 반격은 한 번만 받습니다.');
+    renderAll(); sound();
+  }
+
   function actionMenuHtml(u) {
     const foes = targets(u).length > 0;
     const cell = (act, name, label, on, cls = '', tip = '') => `<button class="pop-item ${on ? 'is-on' : 'is-off'}${cls}" data-act="${act}" role="menuitem" aria-disabled="${on ? 'false' : 'true'}"${tip ? ` title="${tip}"` : ''}>${icon(name)}<span>${label}</span></button>`;
     const noFoe = '사거리 안에 적이 없습니다';
-    return `${cell('attack', 'sword', '공격', foes, foes ? ' primary' : '', foes ? '' : noFoe)}${cell('skill', 'skill', '스킬', !!u.heal || foes, '', u.heal ? '치유 · 아군 회복' : foes ? '' : noFoe)}${cell('item', 'bag', '아이템', true)}${cell('wait', 'check', '대기', true)}<div class="pop-sep"></div><button class="pop-item cancel" data-act="cancel" role="menuitem" title="이동 취소 (우클릭 / Esc)">${icon('undo')}<span>이동 취소</span></button>`;
+    const duo = duoFoes(u).length > 0;
+    return `${cell('attack', 'sword', '공격', foes, foes ? ' primary' : '', foes ? '' : noFoe)}${cell('joint', 'link', '협공', duo, duo ? ' duo' : '', duo ? '관우·장비 합동 공격' : '관우와 장비가 인접해야 합니다')}${cell('skill', 'skill', '스킬', !!u.heal || foes, '', u.heal ? '치유 · 아군 회복' : foes ? '' : noFoe)}${cell('item', 'bag', '아이템', true)}${cell('wait', 'check', '대기', true)}<div class="pop-sep"></div><button class="pop-item cancel" data-act="cancel" role="menuitem" title="이동 취소 (우클릭 / Esc)">${icon('undo')}<span>이동 취소</span></button>`;
   }
   function menuAttack() {
     const u = selected(); if (!u || S.busy) return;
@@ -527,13 +694,16 @@
   // 공격 모드에서 사거리 안의 적에게 커서를 올리면: 전투 예상표 + 지도 위 HP 게이지에 예상 손실(빨간색) 표시.
   function updatePreview(x, y) {
     const a = selected(); let id = null;
-    if (a && S.mode === 'attack' && !S.busy) { const t = at(x, y); if (t && t.team === 'e' && inRange(a, dist(a, t))) id = t.id; }
+    if (a && (S.mode === 'attack' || S.mode === 'joint') && !S.busy) {
+      const t = at(x, y);
+      if (t && t.team === 'e' && (S.mode === 'attack' ? inRange(a, dist(a, t)) : duoFoes(a).includes(t))) id = t.id;
+    }
     if (id !== S.previewId) { S.previewId = id; renderPreview(); drawOverlay(); }
   }
   function renderPreview() {
     const card = $('forecastPop'), a = selected(), d = S.previewId ? getUnit(S.previewId) : null;
     for (const node of unitNodes.values()) { const loss = node.querySelector('.token-hp>i'); if (loss) loss.style.width = '0'; }
-    if (!a || !d || d.hp <= 0 || S.mode !== 'attack' || !inRange(a, dist(a, d))) { S.previewId = null; card.hidden = true; return; }
+    if (!a || !d || d.hp <= 0 || !['attack', 'joint'].includes(S.mode) || !inRange(a, dist(a, d))) { S.previewId = null; card.hidden = true; return; }
     const sim = simulate(a, d);
     for (const [u, after] of [[d, sim.afterD], [a, sim.afterA]]) {
       const loss = unitNodes.get(u.id)?.querySelector('.token-hp>i'); if (!loss) continue;
@@ -549,6 +719,22 @@
     const tx = right ? `${off}px` : `calc(-100% - ${off}px)`, ty = vertical === 'top' ? '-18px' : vertical === 'bottom' ? 'calc(-100% + 18px)' : '-50%';
     card.style.left = `${(d.x + .5) / MW * 100}%`; card.style.top = `${(d.y + .5) / MH * 100}%`;
     card.style.transform = `scale(${1 / S.zoom}) translate(${tx}, ${ty})`;
+  }
+  // 호뢰관: 화웅 → 동탁 → 여포 순으로 목표가 갱신된다.
+  function renderObjective() {
+    const title = $('objectiveTitle'), note = $('objectiveNote');
+    if (!title || !note) return;
+    if (STAGE.id !== 'ch3') {
+      title.textContent = STAGE.bossName;
+      note.textContent = STAGE.goalNote ? STAGE.goalNote.replace(/^승리: /, '') : STAGE.bossName;
+      return;
+    }
+    const down = id => (getUnit(id)?.hp ?? 0) <= 0;
+    const steps = [['huaxiong', '화웅 격파'], ['hudong', '동탁 격파'], ['lvbu', '여포 격파']];
+    const next = steps.find(([id]) => !down(id));
+    title.textContent = next ? next[1] : '호뢰관 함락';
+    note.textContent = steps.map(([id, n]) => down(id) ? `✓ ${n}` : n).join(' → ');
+    title.closest('.primary-objective')?.classList.toggle('gate-open', down('huaxiong'));
   }
   function renderTurn() {
     $('turnNumber').textContent = String(S.turn).padStart(2, '0');
@@ -595,10 +781,12 @@
       }
       drawCell(u.x, u.y, '#ecd28e24', '#f7e1a9b0');
     }
-    if (u && ['attack', 'forecast', 'heal'].includes(S.mode)) {
+    if (u && ['attack', 'forecast', 'heal', 'joint'].includes(S.mode)) {
       for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
         const n = Math.abs(x - u.x) + Math.abs(y - u.y);
-        if ((S.mode === 'heal' ? n <= healRange(u) : inRange(u, n)) && !isClosedTile(x, y) && MAP[y][x] !== 'f') drawCell(x, y, S.mode === 'heal' ? '#96c88d30' : '#b5553635', S.mode === 'heal' ? '#d1e3b966' : '#ffd4a86b');
+        const mate = S.mode === 'joint' ? getUnit(duoPartner(u.id)) : null;
+        const inJoint = mate && inRange(u, n) && inRange(mate, Math.abs(x - mate.x) + Math.abs(y - mate.y));
+        if ((S.mode === 'heal' ? n <= healRange(u) : S.mode === 'joint' ? inJoint : inRange(u, n)) && !isClosedTile(x, y) && MAP[y][x] !== 'f') drawCell(x, y, S.mode === 'heal' ? '#96c88d30' : S.mode === 'joint' ? '#c8a03a44' : '#b5553635', S.mode === 'heal' ? '#d1e3b966' : '#ffd4a86b');
       }
     }
     if (S.path.length > 1 && S.mode === 'move') {
@@ -606,7 +794,7 @@
       ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2; ctx.strokeStyle = '#f6e4a8d9'; ctx.lineCap = 'round'; ctx.stroke(); ctx.setLineDash([]);
       const [x, y] = S.path[S.path.length - 1]; ctx.beginPath(); ctx.arc((x + .5) * CW, (y + .5) * CW, 3, 0, Math.PI * 2); ctx.fillStyle = '#ead29b'; ctx.fill();
     }
-    const focusT = S.mode === 'forecast' ? getUnit(S.target) : S.mode === 'attack' ? getUnit(S.previewId) : null;
+    const focusT = S.mode === 'forecast' ? getUnit(S.target) : ['attack', 'joint'].includes(S.mode) ? getUnit(S.previewId) : null;
     if (focusT && focusT.hp > 0) drawCell(focusT.x, focusT.y, '#e2504024', '#ffb08ae6', 1);
     if (S.hover && !S.busy) { const [x, y] = S.hover; drawCell(x, y, '#fff7cd06', '#fff2c999', .6); }
   }
@@ -621,7 +809,18 @@
   }
   function selectUnit(id, announce = false) {
     const u = getUnit(id); if (!u || S.busy) return;
-    if (u.npc) { S.focused = id; notify(`${u.name}은(는) 자동 지원 부대로, 매 턴 스스로 돌격합니다.`); renderInspector(); return; }
+    // 동맹군: 이동은 직접 지시할 수 있고, 공격은 아군 페이즈가 끝날 때 자동으로 한다.
+    if (u.npc) {
+      if (S.phase !== 'p') { notify('적군 페이즈가 끝날 때까지 기다려 주세요.'); return; }
+      if (u.hp <= 0 || u.done || S.over) { S.focused = id; notify(`${u.name}은(는) 이미 이번 턴의 지원을 마쳤습니다.`); renderInspector(); return; }
+      if (S.origin) undoMovement();
+      S.focused = id; S.selected = id; S.target = null; S.path = []; S.threatFocus = null;
+      S.mode = 'move'; S.reach = reachable(u); S.hover = [u.x, u.y];
+      S.moveThreat = new Set(); for (const e of enemies()) for (const key of threatCells(e)) S.moveThreat.add(key);
+      renderAll(); inspectTerrain(u.x, u.y); sound();
+      if (announce) notify(`${u.name} · 동맹군은 이동만 지시할 수 있습니다. 공격은 자동으로 합니다.`);
+      return;
+    }
     if (S.phase !== 'p') { notify('적군 페이즈가 끝날 때까지 기다려 주세요.'); return; }
     if (S.origin && S.selected !== id) undoMovement();
     S.focused = id; S.target = null; S.path = []; S.threatFocus = null;
@@ -646,6 +845,7 @@
     return [Math.floor((event.clientX - r.left) / r.width * MW), Math.floor((event.clientY - r.top) / r.height * MH)];
   }
   async function walk(u, path) {
+    if (!settings.motion) { const last = path[path.length - 1]; if (last) { u.x = last[0]; u.y = last[1]; renderUnits(); } return; }
     for (const [x, y] of path.slice(1)) {
       if (isClosedTile(x, y)) break;   // 성벽·수림 타일은 절대 밟지 않는다
       u.x = x; u.y = y; renderUnits(); await delay(130);
@@ -676,7 +876,7 @@
   }
   function cancelAction() {
     if (S.busy || S.phase !== 'p' || S.over) return;
-    if (['forecast', 'attack', 'heal'].includes(S.mode)) { S.mode = 'action'; S.target = null; S.focused = S.selected; renderAll(); return; }
+    if (['forecast', 'attack', 'heal', 'joint'].includes(S.mode)) { S.mode = 'action'; S.target = null; S.focused = S.selected; renderAll(); return; }
     if (S.mode === 'action' && selected()) { const id = S.selected; undoMovement(); S.mode = 'idle'; selectUnit(id); notify('이동을 취소했습니다.'); return; }
     undoMovement(); S.selected = null; S.mode = 'idle'; S.reach = null; S.path = []; S.target = null; S.threatFocus = null; renderAll();
   }
@@ -712,7 +912,14 @@
     } else { floatEffect(d, 'MISS', 'miss'); log(`${d.name}, ${a.name}의 공격을 회피.`); }
     const hpbar = unitNodes.get(d.id)?.querySelector('.token-hp>span'); if (hpbar) hpbar.style.width = `${d.hp / d.max * 100}%`;
     renderInspector(); await delay(410);
-    if (d.hp <= 0) { unitNodes.get(d.id)?.classList.add('dead'); log(`${d.name} 전투불능.`); await delay(320); }
+    if (d.hp <= 0) {
+      unitNodes.get(d.id)?.classList.add('dead'); log(`${d.name} 전투불능.`); await delay(320);
+      if (STAGE.midboss && d.id === STAGE.midboss) {
+        notify('관문의 선봉장이 쓰러졌습니다. 동탁군 본진이 열립니다!');
+        log('호뢰관문이 열렸습니다. 동탁과 여포가 모습을 드러냅니다.');
+        await delay(500);
+      }
+    }
     renderUnits(); renderRoster();
   }
   async function battle(a, d) {
@@ -721,11 +928,41 @@
       await hit(attacker, defender);
     }
   }
+  // 협공: 두 사람이 동시에 달려들어 한 번씩 베고, 반격은 한 번만.
+  async function jointBattle(a, d) {
+    const mate = getUnit(duoPartner(a.id));
+    const banner = document.createElement('div');
+    banner.className = 'joint-banner';
+    banner.innerHTML = `<strong>관우 · 장비 협공</strong><span>삼형제의 합동 공격</span>`;
+    $('mapEffects').append(banner); setTimeout(() => banner.remove(), 1400);
+    for (const lunge of [a, mate]) {
+      const node = unitNodes.get(lunge.id);
+      const side = lunge.x < d.x ? -1 : 1;
+      node?.animate([{ transform: `translate(-50%,-50%) translateX(0)` },
+                     { transform: `translate(-50%,-50%) translateX(${side * -14}px) scale(1.08)` },
+                     { transform: `translate(-50%,-50%)` }], { duration: settings.motion ? 260 : 1 });
+    }
+    log('관우와 장비가 호흡을 맞춰 협공합니다!');
+    await delay(260);
+    for (const [attacker, defender] of [[a, d], [mate, d]]) {
+      if (attacker.hp <= 0 || defender.hp <= 0) break;
+      await hit(attacker, defender);
+      attacker.done = true;
+    }
+    // 반격은 한 번만(무쌍의 반격이라도 협공에서는 한 번).
+    if (d.hp > 0 && (inRange(d, dist(d, a)) || inRange(d, dist(d, mate)))) {
+      const target = inRange(d, dist(d, a)) ? a : mate;
+      await hit(d, target);
+    }
+    for (const id of [a.id, mate.id]) { const u = getUnit(id); if (u.hp > 0) u.done = true; }
+    for (const id of [a.id, mate.id]) { const u = getUnit(id); if (u.team === 'p' && u.hp > 0) await grantExp(u, d.hp <= 0 ? (d.boss ? 'boss' : 'ko') : 'hit'); }
+  }
   async function confirmAttack() {
     const a = selected(), d = getUnit(S.target);
-    if (!a || !d || d.hp <= 0 || S.busy || !inRange(a, dist(a, d))) return;
+    const joint = S.mode === 'joint' && a && duoReady(a) && duoFoes(a).includes(d);
+    if (!a || !d || d.hp <= 0 || S.busy || !inRange(a, dist(a, d)) || (S.mode === 'joint' && !joint)) return;
     S.busy = true; S.mode = 'idle'; S.target = null; S.origin = null; S.hover = null; renderAll();
-    await battle(a, d);
+    if (joint) await jointBattle(a, d); else await battle(a, d);
     // 공격 1회당 경험치, 적을 쓰러뜨렸다면 처치 보너스(두목은 별도 보상).
     if (a.team === 'p' && a.hp > 0) {
       const kind = d.hp <= 0 ? (d.boss ? 'boss' : 'ko') : 'hit';
@@ -787,15 +1024,20 @@
     if (best) {
       S.focused = u.id; renderInspector(); await walk(u, pathTo(reach, best.x, best.y)); await delay(180); await battle(u, best.target);
     } else {
-      const near = enemies().sort((a, b) => dist(u, a) - dist(u, b))[0];
-      if (!near || dist(u, near) > 8) return;
+      // 공격할 수 없어도 전진한다. 목표는 '아직 살아 있는 관문 선봉(화웅)'이나 가장 가까운 적.
+      const front = getUnit(STAGE.midboss);
+      const near = (front && front.hp > 0 ? front : enemies().sort((a, b) => dist(u, a) - dist(u, b))[0]);
+      if (!near) return;
       let target = [u.x, u.y], min = dist(u, near);
       for (const [x, y] of options) { const n = Math.abs(x - near.x) + Math.abs(y - near.y); if (n < min) { min = n; target = [x, y]; } }
       if (target[0] === u.x && target[1] === u.y) return;
       S.focused = u.id; renderInspector(); await walk(u, pathTo(reach, target[0], target[1]));
     }
   }
+  // 동맹군 자동 행동: 힐러형은 치유, 그 외는 사거리 안의 적을 노린다.
   async function runNpcPhase() {
+    if (!npcAllies().length) return;
+    if (npcAllies().length) notify(`${npcAllies().length}명의 동맹군이 함께 움직입니다.`);
     for (const u of npcAllies()) {
       if (S.over) return;
       await npcAction(u);
@@ -805,6 +1047,8 @@
   async function enemyAction(e) {
     if (e.hp <= 0 || !allies().length) return;
     const near = allies().sort((a, b) => dist(e, a) - dist(e, b))[0];
+    // 호뢰관: 화웅이 살아 있는 동안 동탁과 여포는 관문 안쪽에서 나오지 않는다.
+    if (STAGE.id === 'ch3' && e.boss && !midBossDown() && !e.guardFront) return;
     if (e.guard && dist(e, near) > 5) return;
     const reach = reachable(e), options = stops(e, reach); let best = null;
     for (const [x, y] of options) {
@@ -842,9 +1086,12 @@
     await runNpcPhase();
     S.busy = false; renderAll(); saveGame();
   }
+  // 중간 보스(관문 선봉)를 먼저 베어야 최종 보스(여포)의 본진이 열린다.
+  const midBossDown = () => !STAGE.midboss || (getUnit(STAGE.midboss)?.hp ?? 0) <= 0;
+  const gateOpen = () => STAGE.id !== 'ch3' || midBossDown();
   function checkEnd() {
     if (S.over) return true;
-    const won = BOSS_IDS().every(id => getUnit(id).hp <= 0), lost = DEFEAT_IDS().some(id => getUnit(id).hp <= 0);
+    const won = BOSS_IDS().every(id => (getUnit(id)?.hp ?? 0) <= 0), lost = DEFEAT_IDS().some(id => getUnit(id).hp <= 0);
     if (!won && !lost) return false;
     S.over = true; S.selected = null; S.mode = 'idle'; S.busy = false; S.origin = null;
     if (won) log(STAGE.winLog);
@@ -870,13 +1117,31 @@
   function toggleGrid() { S.grid = !S.grid; $('gridToggle').setAttribute('aria-pressed', S.grid); drawOverlay(); sound(); }
   function toggleThreat() { S.threat = !S.threat; S.threatFocus = null; $('threatToggle').setAttribute('aria-pressed', S.threat); drawOverlay(); sound(); }
   function clampPan() {
-    const r = $('mapStage').getBoundingClientRect(), keep = .35;
-    const lx = r.width * (.5 - keep + S.zoom / 2), ly = r.height * (.5 - keep + S.zoom / 2);
+    const r = $('mapStage').getBoundingClientRect(), keep = .45;
+    const lx = r.width * Math.max(0, S.zoom - keep), ly = r.height * Math.max(0, S.zoom - keep);
     S.pan.x = Math.max(-lx, Math.min(lx, S.pan.x)); S.pan.y = Math.max(-ly, Math.min(ly, S.pan.y));
   }
   function applyTransform() { clampPan(); $('world').style.transform = `translate(${S.pan.x}px,${S.pan.y}px) scale(${S.zoom})`; $('zoomReset').textContent = `${Math.round(S.zoom * 100)}%`; $('zoomIn').disabled = S.zoom >= 1.8; $('zoomOut').disabled = S.zoom <= .8; placeActionMenu(); placeForecast(); }
-  function zoomBy(delta) { S.zoom = Math.max(.8, Math.min(1.8, Math.round((S.zoom + delta) * 10) / 10)); applyTransform(); }
+  function zoomBy(delta, anchor = null) {
+    const next = Math.max(1, Math.min(2.2, Math.round((S.zoom + delta) * 10) / 10));
+    if (next === S.zoom) return;
+    // anchor(화면 좌표)가 있으면 그 지점이 같은 자리에 남도록 pan을 보정한다.
+    if (anchor) {
+      const r = $('mapStage').getBoundingClientRect();
+      const ox = anchor.x - (r.left + r.width / 2), oy = anchor.y - (r.top + r.height / 2);
+      const k = next / S.zoom;
+      S.pan.x = ox - (ox - S.pan.x) * k; S.pan.y = oy - (oy - S.pan.y) * k;
+    }
+    S.zoom = next; applyTransform();
+  }
   function resetMap() { S.zoom = 1; S.pan = { x: 0, y: 0 }; applyTransform(); }
+  // 확대한 상태에서 선택한 장수를 화면 한가운데로 데려온다.
+  function centerOn(u) {
+    if (!u) return;
+    const r = $('mapStage').getBoundingClientRect();
+    const dx = ((u.x + .5) / MW - .5) * r.width, dy = ((u.y + .5) / MH - .5) * r.height;
+    S.pan.x = -dx * S.zoom; S.pan.y = -dy * S.zoom; applyTransform();
+  }
 
   function showModal(title, eyebrow, html) {
     $('modalTitle').textContent = title; $('modalEyebrow').textContent = eyebrow; $('modalBody').innerHTML = html;
@@ -932,6 +1197,8 @@
     const stage = chapterById(id);
     if (!stage) return;
     STAGE = stage; MAP = stage.map; TERRAIN_AT = CHAPTER_TERRAIN(stage);
+    applyStageSize(stage);
+    layoutWorld();
     history.replaceState(null, '', `#${stage.id}`);
     $('world').classList.toggle('stage-ch1', stage.id === 'ch1');
     document.body.dataset.chapter = stage.id;
@@ -979,6 +1246,7 @@
     // 지도 상단/하단
     $('mapLocation').innerHTML = `${icon('compass')}<strong>${STAGE.location[0]}</strong><span>/</span><span>${STAGE.location[1]}</span>`;
     $('mapSize').textContent = `${MW} × ${MH}`;
+    renderObjective();
     // 지형 범례: 이 전장에 실제로 등장하는 지형만
     const used = new Set(STAGE.map.join('').split(''));
     const legendClass = { '.': 'plains', f: 'forest', w: 'moat', c: 'camp', g: 'gate', '#': 'woods' };
@@ -988,6 +1256,7 @@
     // 작전 목표
     $('objectiveTitle').textContent = STAGE.bossName;
     $('objectiveNote').textContent = STAGE.goalNote.replace(/^승리:\s*/, '');
+    renderObjective();
     $('defeatNote').textContent = STAGE.defeat.map(id => unitDef(id)?.name).filter(Boolean).join('·') + ' 전투불능';
     const note = document.querySelector('.primary-objective p');
     if (note) note.textContent = STAGE.bossLine;
@@ -1010,7 +1279,7 @@
         <h3>${stage.title}</h3>
         <p class="cs-sub">${stage.ko} · ${stage.subtitle}</p>
         <p class="cs-brief">${stage.brief}</p>
-        <ul class="cs-meta"><li>${icon('formation')} 출격 ${stage.units.filter(([id]) => unitDef(id).team === 'p').length}명</li><li>${icon('crown')} ${stage.bossName}</li><li>${icon('map')} ${MW} × ${MH}</li></ul>
+        <ul class="cs-meta"><li>${icon('formation')} 출격 ${stage.party.length}명${stage.units.filter(([id]) => { const d = unitDef(id); return d && d.team === 'p' && d.npc; }).length ? ` + 동맹 ${stage.units.filter(([id]) => { const d = unitDef(id); return d && d.team === 'p' && d.npc; }).length}명` : ''}</li><li>${icon('crown')} ${stage.bossName}</li><li>${icon('map')} ${stageSize(stage).w} × ${stageSize(stage).h}</li></ul>
         <div class="cs-actions">${actions}</div>
       </div>
     </article>`;
@@ -1048,6 +1317,11 @@
       S.target=occupant.id; confirmAttack(); return;
     }
     if (S.mode==='attack' && occupant?.team==='e') { notify('사거리 밖의 적입니다. 사거리 안의 적을 선택하세요.'); return; }
+    if (S.mode==='joint' && occupant?.team==='e') {
+      if (!u || !duoFoes(u).includes(occupant)) { notify('관우와 장비 모두의 사거리 안에 있는 적을 고르세요.'); return; }
+      if (event.pointerType==='touch' && S.previewId!==occupant.id) { S.previewId=occupant.id; renderPreview(); drawOverlay(); return; }
+      S.target=occupant.id; confirmAttack(); return;
+    }
     if (S.mode==='heal' && occupant?.team==='p') { healUnit(occupant); return; }
     if (occupant?.team==='p') {
       if (S.mode==='move' && occupant.id===S.selected) moveTo(x,y);
@@ -1074,10 +1348,18 @@
   $('mapStage').addEventListener('contextmenu',event=>{event.preventDefault();cancelAction();});
   $('partyRoster').addEventListener('click',event=>{const card=event.target.closest('[data-ally]');if(card)selectUnit(card.dataset.ally,true);});
   $('endTurn').onclick=endTurn;
-  $('actionMenu').addEventListener('click',event=>{event.stopPropagation();const b=event.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(a==='attack')menuAttack();else if(a==='skill')menuSkill();else if(a==='item')menuItem();else if(a==='wait')finishAction();else if(a==='cancel')cancelAction();});
+  $('actionMenu').addEventListener('click',event=>{event.stopPropagation();const b=event.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(a==='attack')menuAttack();else if(a==='joint')enterJoint();else if(a==='skill')menuSkill();else if(a==='item')menuItem();else if(a==='wait')finishAction();else if(a==='cancel')cancelAction();});
   $('gridToggle').onclick=toggleGrid; $('threatToggle').onclick=toggleThreat;
   $('zoomIn').onclick=()=>zoomBy(.1); $('zoomOut').onclick=()=>zoomBy(-.1); $('zoomReset').onclick=resetMap;
-  $('focusMap').onclick=()=>{resetMap();notify('전장 지도를 원래 위치로 되돌렸습니다.');};
+  // 넓은 전장: 지도 위에서 휠을 굴리면 커서 지점 기준으로 확대/축소(페이지 스크롤은 막는다).
+  $('mapStage').addEventListener('wheel', event => {
+    if (event.target.closest('.action-pop')) return;
+    event.preventDefault();
+    zoomBy(event.deltaY < 0 ? .1 : -.1, { x: event.clientX, y: event.clientY });
+  }, { passive: false });
+  // 최소 확대(100%)로 돌아오면 자동으로 중앙 정렬.
+  $('zoomReset').addEventListener('click', () => { S.pan = { x: 0, y: 0 }; applyTransform(); });
+  $('focusMap').onclick=()=>{const u=selected()||focused(); if(S.zoom>1&&u){centerOn(u);notify(`${u.name}에게 시점을 맞췄습니다.`);}else{resetMap();notify('전장 지도를 원래 위치로 되돌렸습니다.');}};
   document.querySelectorAll('[data-panel]').forEach(button=>{
     if(button.dataset.panel==='battle')return;  // 전장 버튼: 챕터 선택 또는 현재 챕터 재시작
     button.addEventListener('click',()=>openPanel(button.dataset.panel));
@@ -1154,22 +1436,43 @@
   $('mapStage').addEventListener('pointerup',stopDrag);$('mapStage').addEventListener('pointercancel',stopDrag);
   window.addEventListener('beforeunload',saveGame);
   const art=document.querySelector('.map-art');const artReady=()=>$('mapLoading').classList.add('loaded');if(art.complete)artReady();else art.addEventListener('load',artReady,{once:true});
-  renderAll();{const f=getUnit(PARTY_IDS()[0]);inspectTerrain(f.x,f.y);}applyTransform();renderStage();renderChapterSelect();
+  // 지도는 무대(.map-stage) 안에 비율을 유지한 채 '맞춤'으로 배치하고, 확대는 transform으로만 한다.
+  function layoutWorld() {
+    const stage = $('mapStage'); if (!stage) return;
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    if (!sw || !sh) return;
+    const s = Math.min(sw / MW, sh / MH);
+    const w = Math.round(MW * s), h = Math.round(MH * s);
+    const world = $('world');
+    world.style.width = `${w}px`; world.style.height = `${h}px`;
+    world.style.left = `${Math.round((sw - w) / 2)}px`; world.style.top = `${Math.round((sh - h) / 2)}px`;
+    document.documentElement.style.setProperty('--cw', `${(w / MW).toFixed(2)}px`);
+  }
+  window.addEventListener('resize', () => { layoutWorld(); applyTransform(); });
+  if (window.ResizeObserver) new ResizeObserver(() => { layoutWorld(); applyTransform(); }).observe($('mapStage'));
+  applyStageSize(STAGE); layoutWorld(); renderAll();{const f=getUnit(PARTY_IDS()[0]);inspectTerrain(f.x,f.y);}applyTransform();renderStage();renderChapterSelect();
   if(SAVED_AT_BOOT)setTimeout(()=>notify(`저장된 제${Number(STAGE.no)}장 · ${STAGE.title}을(를) 이어서 진행합니다.`),800);
   const anySave = CHAPTERS.some(c => { const rec = chapterProgress(c.id); return rec.save && validSave(c, rec.save); });
-  if(!anySave) setTimeout(()=>{ if(!$('appModal').open && !S.busy) openChapterDialog(); }, 700);
+  // 해시(#ch3 등)로 특정 챕터를 지정한 경우에는 선택창을 띄우지 않는다.
+  if(!anySave && !hashChapter) setTimeout(()=>{ if(!$('appModal').open && !S.busy) openChapterDialog(); }, 700);
   // A small, read-only inspection surface for local, automated gameplay checks.
   window.Oathbound = {
     getState:()=>structuredClone({...S,reach:null}),
     terrain:()=>MAP.slice(),
-    chapters:()=>CHAPTERS.map(c=>({id:c.id,no:c.no,title:c.title,en:c.en,ko:c.ko,boss:c.boss,party:c.party,units:c.units.map(([id])=>id)})),
-    stageInfo:()=>({id:STAGE.id,no:STAGE.no,title:STAGE.title,party:[...STAGE.party],boss:[...STAGE.boss]}),
+    chapters:()=>CHAPTERS.map(c=>({id:c.id,no:c.no,title:c.title,en:c.en,ko:c.ko,boss:c.boss,midboss:c.midboss||null,party:c.party,units:c.units.map(([id])=>id)})),
+    stageInfo:()=>({id:STAGE.id,no:STAGE.no,title:STAGE.title,party:[...STAGE.party],boss:[...STAGE.boss],midboss:STAGE.midboss||null}),
     progress:()=>structuredClone(progress),
     select:selectUnit,
     reachOf:id=>[...reachable(getUnit(id)).costs.keys()],
     grantExp:(id,kind)=>grantExp(getUnit(id),kind),
     switchChapter:id=>{ setChapter(id); return S.chapter; },
     openChapterSelect:()=>{ openChapterDialog(); return true; },
-    newSortie:id=>{ clearSave(id); setChapter(id); return S.chapter; }
+    newSortie:id=>{ clearSave(id); setChapter(id); return S.chapter; },
+    // --- QA 전용 훅(자동 테스트에서 이동 애니메이션 없이 전투를 확인) ---
+    damage:(id, amount)=>{ const u=getUnit(id); if(!u) return false; u.hp=Math.max(0,u.hp-amount); if(u.hp<=0) unitNodes.get(id)?.classList.add('dead'); renderAll(); renderObjective(); return u.hp; },
+    place:(id, x, y)=>{ const u=getUnit(id); if(!u) return false; u.x=x; u.y=y; S.origin=null; renderAll(); return true; },
+    duoCalc:(aId)=>{ const u=getUnit(aId); const mate=getUnit(duoPartner(aId)); return { stage:STAGE.id, ids:DUO_IDS, inList:DUO_IDS.includes(u.id), npc:!!u.npc, done:!!u.done, mate: mate && [mate.x,mate.y,mate.done,mate.hp], d: mate ? dist(u, mate) : null, rate: duoReady(u) }; },
+    duoStatus:()=>({ ready:duoReadyAny(), foes:DUO_IDS.flatMap(id=>{ const u=getUnit(id); return u && duoReady(u) ? duoFoes(u).map(f=>f.id) : []; }) }),
+    jointAttack:(aId, dId)=>{ const a=getUnit(aId), d=getUnit(dId); if(!a||!d||!duoReady(a)||!duoFoes(a).includes(d)) return false; S.selected=aId; S.focused=aId; S.phase='p'; S.busy=false; S.mode='joint'; S.target=dId; confirmAttack(); return true; }
   };
 })();
