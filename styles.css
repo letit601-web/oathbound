@@ -149,3 +149,67 @@
 /* 로스터 썸네일: 카드가 아니라 토큰 스프라이트를 발 기준으로 */
 .party-card .party-avatar{background:radial-gradient(ellipse at 50% 100%,#0f1a1488,transparent 70%);border:0;display:flex;align-items:flex-end;justify-content:center}
 .party-card .party-avatar>img{position:static;width:100%;height:100%;object-fit:contain;object-position:50% 100%;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #0a1410aa)}
+/* 카드 아트: 전신 실루엣이 한 번에 보이도록 축소(칼/창/활이 잘리지 않게) */
+.unit-card-art{background:radial-gradient(ellipse at 78% 20%,#55684a3a,transparent 68%),linear-gradient(115deg,#1a2622,#2b382e)}
+.unit-card-art.enemy{background:radial-gradient(ellipse at 78% 20%,#5f46343a,transparent 68%),linear-gradient(115deg,#26201b,#3a2c22)}
+/* 카드 아트는 '캐릭터 전체'가 보이도록 비율을 유지한 채 카드 높이에 맞춘다 */
+.unit-card-art>img{width:auto;height:calc(100% - 6px);max-width:none;right:8px;top:3px;left:auto;bottom:auto;object-fit:contain;object-position:100% 50%;
+  image-rendering:pixelated;filter:drop-shadow(0 3px 4px #0b1611aa);-webkit-mask-image:none;mask-image:none}
+/* 병종 배지: 무기 아이콘을 항상 크게 보여 준다(검=검병, 말=기병, 활=궁병, 창=창병). */
+.token-role{width:19px;height:19px;right:-9px;bottom:-1px;border-width:1.5px;box-shadow:0 1px 5px #0006}
+.token-role .icon{width:12px;height:12px;stroke-width:1.9}
+@media(max-width:760px){.token-role{width:15px;height:15px;right:-6px}.token-role .icon{width:9px;height:9px}}
+/* 지도 토큰 베이스(판)와 발 그림자가 겹쳐 보이지 않게 정리 */
+.token-image img{filter:drop-shadow(0 1px 1px #0a1410bb)}
+.unit-token:before{opacity:.35}
+
+/* 카드 아트 최종 규칙(과거 미디어쿼리 규칙보다 우선) */
+.unit-card-art>img{width:auto;height:calc(100% - 6px);max-width:none;right:8px;top:3px;object-fit:contain;object-position:100% 50%;filter:drop-shadow(0 3px 4px #0b1611aa)}
+.unit-card-art{background:radial-gradient(ellipse at 82% 24%,#55684a3a,transparent 70%),linear-gradient(115deg,#1a2622,#2b382e)}
+.unit-card-art.enemy{background:radial-gradient(ellipse at 82% 24%,#5f46343a,transparent 70%),linear-gradient(115deg,#26201b,#3a2c22)}
+/* 최종: 카드 아트 — 잘림 없이 카드 높이에 정확히 맞춘다 */
+.unit-card-art{overflow:hidden}
+.unit-card-art>img{position:absolute;width:auto;height:100%;max-width:none;right:4px;top:0;left:auto;bottom:auto;
+  object-fit:contain;object-position:100% 100%;image-rendering:pixelated;filter:drop-shadow(0 2px 3px #0b1611aa);clip-path:none}
+@media(max-width:760px){.unit-card-art>img{right:2px}}
+/* 지도 토큰: 바닥 판/그림자 제거하고 스프라이트만, 병종 배지는 지도에서도 22px로 또렷하게 */
+.unit-token{height:calc(var(--token-size)*1.5)}
+.unit-token:before{display:none}
+.unit-token{filter:drop-shadow(0 2px 2px #06120ccc)}
+.token-image img{filter:none}
+.token-role{width:22px;height:22px;right:-10px;bottom:0;border:2px solid #d9cf9f;background:#2c4a40}
+.token-role .icon{width:14px;height:14px;stroke-width:2}
+.enemy .token-role{background:#7a4632;border-color:#e2b795}
+@media(max-width:760px){.token-role{width:17px;height:17px;right:-7px}.token-role .icon{width:11px;height:11px}}
+/* 발밑 그림자 판 제거 — 캐릭터 실루엣만 지도에 얹는다 */
+.token-hp{box-shadow:none;bottom:-2px}
+/* 발밑에 남는 HP 바(판처럼 보임)를 얇게 정리 */
+.token-hp{left:22%;right:22%;height:3px;bottom:1px;background:#17251e;border:0}
+.token-hp>span{background:#9ecb8f}
+/* HP 게이지는 발밑 '판'이 아니라 작은 표시등처럼 */
+.token-hp{left:34%;right:34%;height:3px;bottom:0;background:#0f1a14cc;border-radius:2px;box-shadow:0 0 0 1px #0b1410aa}
+.token-hp>span{background:#8fbf80;border-radius:2px}
+.enemy .token-hp>span{background:#cf8e70}
+/* HP 게이지는 발밑에 붙는 얇은 표시등으로, 유닛은 칸 안에 서도록 */
+.unit-token{transform:translate(-50%,-72%)}
+.token-hp{left:30%;right:30%;height:2px;bottom:-1px;background:#0d1712;border:0;box-shadow:none;opacity:.9}
+.token-hp>span{background:#7fb372;border-radius:2px}
+.enemy .token-hp>span{background:#c07a5e}
+/* ---------- 유닛 카드: 아트 영역을 키워 전신·무기가 다 보이게 ---------- */
+.unit-panel{min-height:232px}
+.unit-card-art{height:136px;min-height:120px;max-height:170px;flex:none}
+.unit-card-art>img{position:absolute;width:auto;height:100%;right:6px;top:0;object-fit:contain;object-position:100% 100%;image-rendering:pixelated}
+/* 압축: 이름/스탯/HP 간격 줄이기 */
+.unit-card-copy{top:12px;left:14px}
+.unit-card-name>h3{font-size:23px}
+.unit-health{padding:7px 13px 0}
+.unit-stats{padding:8px 9px 7px}
+.unit-stat>b{font-size:19px}
+.unit-state-line{padding:5px 13px}
+@media(max-height:880px) and (min-width:1001px){
+  .unit-panel{min-height:208px}
+  .unit-card-art{height:112px;min-height:104px}
+  .unit-card-name>h3{font-size:21px}
+  .unit-stat>b{font-size:17px}
+  .unit-stats{padding:6px 9px 5px}
+}

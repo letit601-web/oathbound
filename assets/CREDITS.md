@@ -1,13 +1,19 @@
 # OATHBOUND — Chapter 02 asset credits
 
-All art in this prototype comes from the user's selected GitHub collection (`https://github.com/mizael107/2d-assets`) or was generated for this game. Character cards and map tokens are built from Kenney's **Medieval RTS** unit sprites; the SVG busts from `create_assets.py` remain only as offline fallbacks when a PNG fails to load.
+All art in this prototype comes from the user's selected GitHub collection (`https://github.com/mizael107/2d-assets`) or was generated for this game.
+
+**Unit sprites are now original pixel art** drawn by `pixel_units.py` (40×48, scaled 6×) so the weapon reads at a glance: sword-and-shield infantry, mounted cavalry with a horse in profile, long spearmen, bow archers, healers with a staff, crowned warlords with greatswords and Yellow Turban axemen. Kenney's **Medieval RTS** sprites are still used for scenery (trees, rocks, reeds, barracks, command post) and the Tiny Town tiles for the castle floor/gate. The SVG busts from `create_assets.py` remain only as offline fallbacks when a PNG fails to load.
+
+## Original pixel unit art (`pixel_units.py`)
+- Drawn for this project, no external character art. Palette harmonised with the Kenney packs below.
+- Exports `assets/units/<unit>.png` (128×160 card) and `assets/units/token_<unit>.png` (240×288 map token).
 
 ## Medieval RTS — Kenney
 - Collection folder: https://github.com/mizael107/2d-assets/tree/main/fantasy/medieval-rts
 - Original creator page: https://kenney.nl/assets/medieval-rts
 - Files kept in `medieval/`: tiled sheet (`medieval_tilesheet.png`), sprite sheet + xml (`medievalRTS_spritesheet.png`), unit crops (`medieval/units/*.png`), environment props (`medieval/environment/*.png`), camp structures (`medieval/structures/*.png`)
 - License: CC0 1.0 (`medieval/LICENSE-Kenney-Medieval-RTS.txt`)
-- Used for: unit sprites (Liu Bei, Guan Yu, Zhang Fei, Lu Zhi, Gongsun Zan, Zhang Jiao, Zhang Bao, Zhang Liang, Yellow Turban elite), forest pines, rocks, reeds/shrubs, barracks and command post inside the castle.
+- Used for: forest pines, rocks, reeds/shrubs, barracks and command post inside the castle (unit sprites were replaced by the original pixel art above).
 - Modifications: unit sprites were cropped to their alpha bounds and scaled 5–6× (NEAREST) into card art (`assets/units/*.png`) and map tokens (`assets/units/token_*.png`); props were resized and composed into `plains-map.png` by `upgrade_assets.py`.
 
 ## Tiny Town — Kenney
