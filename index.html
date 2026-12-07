@@ -65,18 +65,19 @@
 </header>
 <nav class="side-nav" aria-label="주 메뉴">
   <div class="nav-main"><button class="nav-item active" data-panel="battle" aria-label="전장" aria-current="page"><svg class="icon"><use href="#i-map"/></svg><span>전장</span></button><button class="nav-item" id="sideChapter" aria-label="챕터 선택"><svg class="icon"><use href="#i-cards"/></svg><span>챕터</span></button><button class="nav-item" data-panel="formation" aria-label="동료 편성"><svg class="icon"><use href="#i-formation"/></svg><span>편성</span></button><button class="nav-item" data-panel="codex" aria-label="카드 도감"><svg class="icon"><use href="#i-cards"/></svg><span>도감</span></button><button class="nav-item" data-panel="story" aria-label="이야기"><svg class="icon"><use href="#i-book"/></svg><span>이야기</span></button></div>
-  <div class="nav-bottom"><button class="nav-item" data-panel="guide" aria-label="도움말"><svg class="icon"><use href="#i-help"/></svg><span>도움말</span></button><span class="nav-version">v0.5</span></div>
+  <div class="nav-bottom"><button class="nav-item" data-panel="guide" aria-label="도움말"><svg class="icon"><use href="#i-help"/></svg><span>도움말</span></button><span class="nav-version">v0.6</span></div>
 </nav>
 <main class="app-main">
   <section class="chapter-heading" aria-labelledby="chapterTitle">
     <div class="chapter-number"><span>CHAPTER</span><b id="chapterNumber">02</b></div><div class="chapter-heading-copy"><div class="eyebrow" id="chapterEyebrow">THE FALL OF GUANGZONG <span>—</span> 제2장 · 황건적 본대</div><h1 id="chapterTitle">광종성 공략</h1><p id="chapterIntro">성벽에 갇힌 황건적 본대, 쌍두목 장보·장량을 베어라.</p></div>
-    <div class="heading-actions"><button class="subtle-button" data-panel="chapter"><svg class="icon"><use href="#i-cards"/></svg> 챕터 선택</button><button class="subtle-button" id="restartChapter" title="현재 챕터를 처음부터"><svg class="icon"><use href="#i-reset"/></svg> 재시작</button><button class="subtle-button" data-panel="guide"><svg class="icon"><use href="#i-book"/></svg> 전술 가이드</button><span class="weather" id="weatherLabel"><svg class="icon"><use href="#i-sun"/></svg> 흐림 <i></i> 광종성</span></div>
+    <div class="heading-actions"><button class="subtle-button" data-panel="chapter"><svg class="icon"><use href="#i-cards"/></svg> 챕터 선택</button><button class="subtle-button" id="restartChapter" title="현재 챕터를 처음부터"><svg class="icon"><use href="#i-reset"/></svg> 재시작</button><button class="subtle-button" data-panel="guide"><svg class="icon"><use href="#i-book"/></svg> 전술 가이드</button><button class="subtle-button admin-entry" id="adminToggle" type="button" aria-pressed="false" title="관리자 모드 · 내 마음대로 배치 (A)"><svg class="icon"><use href="#i-settings"/></svg> 배치</button><span class="weather" id="weatherLabel"><svg class="icon"><use href="#i-sun"/></svg> 흐림 <i></i> 광종성</span></div>
   </section>
   <section class="battlefield-layout" aria-label="전술 전장">
     <div class="battlefield-column">
       <article class="map-frame">
         <div class="map-topbar"><div class="map-location" id="mapLocation"><svg class="icon"><use href="#i-compass"/></svg><strong>광종성</strong><span>/</span><span>서문 앞 의병 진지</span></div><div class="map-topbar-right"><span class="map-size" id="mapSize">18 × 10</span><span class="live-indicator"></span> 전투 진행 중</div></div>
         <div class="map-stage" id="mapStage" tabindex="0" aria-label="전장 지도. 장수를 선택한 후 이동할 칸을 클릭하세요.">
+          <div class="world-clip" id="worldClip">
           <div class="world" id="world">
             <img class="map-art" src="assets/plains-map.png" alt="왼쪽 의병 진지와 해자, 성벽과 성문으로 둘러싸인 광종성 안 황건적 진영이 보이는 픽셀 아트 전장" draggable="false">
             <div class="map-label plains-label"><span>광종성</span><em>Guangzong</em><i></i></div>
@@ -85,9 +86,11 @@
             <div class="landing-label"><svg class="icon"><use href="#i-flag"/></svg> 의병 진지</div>
             <canvas id="tacticalOverlay" width="1152" height="640" aria-hidden="true"></canvas>
             <div id="units" class="units"></div><div id="mapEffects" class="map-effects" aria-hidden="true"></div>
+            <div id="deployLayer" class="deploy-layer" aria-hidden="true"></div>
             <div id="actionMenu" class="action-pop" role="menu" aria-label="행동 선택" hidden></div>
             <div id="forecastPop" class="forecast-pop" aria-live="polite" hidden></div>
             <div id="levelBanner" class="level-banner" role="status" aria-live="polite"></div>
+          </div>
           </div>
           <div class="map-vignette"></div>
           <div class="north-compass" aria-hidden="true"><span>N</span><svg width="35" height="46" viewBox="0 0 35 46"><path d="M17.5 3 24 32 17.5 26 11 32 17.5 3Z" fill="#e2d3aa" opacity=".85"/><path d="m17.5 26 0-23L24 32Z" fill="#73877a"/><path d="M3 25h29M17.5 14v27" stroke="#d5cba9" opacity=".5" stroke-width=".6"/></svg></div>
@@ -107,6 +110,46 @@
       <section class="unit-panel panel" id="unitPanel" aria-label="선택한 유닛 정보"></section>
       <div class="command-bottom"><div class="turn-hint" id="turnHint"><span class="ready-dot"></span> 아직 행동하지 않은 아군이 4명 있습니다.</div><button class="end-turn-button" id="endTurn"><svg class="icon"><use href="#i-flag"/></svg><span>턴 종료</span><kbd>SPACE</kbd><svg class="icon"><use href="#i-arrow"/></svg></button><button class="battle-log-button" data-panel="log"><svg class="icon"><use href="#i-log"/></svg> 전투 기록<span id="lastLog">탁군 평야에 도착했습니다.</span><svg class="icon"><use href="#i-chevron"/></svg></button></div>
     </aside>
+  </section>
+  <section id="adminModal" class="admin-panel" aria-labelledby="adminTitle" hidden>
+    <div class="cm-head">
+      <div><span class="eyebrow">ADMIN MODE · DEPLOYMENT</span><h2 id="adminTitle">관리자 모드 — 내 마음대로 배치</h2><p>아군·적군을 원하는 칸에 직접 놓습니다. 배치를 마치면 그 상태로 바로 전투를 시작합니다.</p></div>
+      <div class="admin-head-actions">
+        <button id="adminCollapse" class="icon-button" type="button" aria-label="패널 접기" title="패널 접기"><svg class="icon"><use href="#i-minus"/></svg></button>
+        <button id="adminClose" class="icon-button" aria-label="관리자 모드 닫기"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div class="admin-body">
+      <div class="admin-tools">
+        <button id="adminAuto" class="outline-button" type="button"><svg class="icon"><use href="#i-reset"/></svg>기본 배치로</button>
+        <button id="adminClear" class="outline-button" type="button"><svg class="icon"><use href="#i-close"/></svg>적 모두 치우기</button>
+        <span class="admin-hint">지도에서 <strong>칸</strong>을 클릭해 선택한 유닛을 옮깁니다. 선택한 유닛은 지도에서 금빛 테두리로 표시됩니다.</span>
+      </div>
+      <div class="admin-columns">
+        <section class="admin-rosters">
+          <div class="admin-roster"><h3>아군 <em id="adminAllyCount"></em></h3><div id="adminAllies" class="admin-list"></div></div>
+          <div class="admin-roster enemy"><h3>적군 <em id="adminEnemyCount"></em></h3><div id="adminEnemies" class="admin-list"></div></div>
+        </section>
+        <section class="admin-stats">
+          <h3>선택한 유닛 <em id="adminSelName">—</em></h3>
+          <div id="adminStats" class="admin-stat-grid"></div>
+          <div class="admin-actions">
+            <button id="adminHold" class="outline-button" type="button">대기 상태</button>
+            <button id="adminAttack" class="outline-button" type="button">지금 공격</button>
+            <button id="adminHeal" class="outline-button" type="button">HP 최대</button>
+            <button id="adminKill" class="outline-button danger" type="button">격파</button>
+          </div>
+          <p class="admin-tip">배치를 마치면 아래 <strong>이 배치로 전투 시작</strong>을 누르세요. 진행 상황(턴·HP)은 그대로 이어집니다.</p>
+        </section>
+      </div>
+    </div>
+    <div class="cm-foot">
+      <span class="admin-foot-note">배치 모드에서는 적 턴이 멈춥니다.</span>
+      <div class="admin-foot-actions">
+        <button id="adminCancel" class="outline-button" type="button">취소</button>
+        <button id="adminApply" class="gold-button" type="button">이 배치로 전투 시작</button>
+      </div>
+    </div>
   </section>
   <footer class="app-footer"><div class="control-hints"><span><span class="mouse-icon"></span> 선택 / 이동</span><span><span class="mouse-icon right"></span> 취소</span><span><kbd>G</kbd> 격자</span><span><kbd>V</kbd> 위협 범위</span><span class="desktop-hint"><kbd>W A S D</kbd> 지도 이동</span><span class="drag-hint">드래그 지도 이동</span></div><button data-panel="credits">에셋 크레딧<svg class="icon"><use href="#i-link"/></svg></button></footer>
 </main>

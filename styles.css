@@ -402,3 +402,121 @@ body[data-chapter="ch1"]{--stage-tint:#e9d79b}
 
 /* 관문이 열리면 목표 패널의 다이아몬드가 금빛으로 */
 .primary-objective.gate-open .objective-diamond{background:#3a2c12;border-color:#e8c07a;color:#ffe1a8;box-shadow:0 0 14px #e8b86a55}
+
+/* ---------- 관리자 모드(배치) ---------- */
+.admin-toggle{display:inline-flex;align-items:center;gap:6px}
+  padding:5px 9px;border:1px solid #d7d0a73d;border-radius:3px;background:#183c37b5;color:#e7dfbc;font-size:10.5px;letter-spacing:.6px}
+.admin-toggle .icon{width:13px;height:13px}
+.admin-toggle:hover{background:#d2c18dec;color:#293d30}
+.admin-toggle[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#2c3826}
+body.admin-on .map-stage{cursor:crosshair!important}
+body.admin-on .map-stage.is-panning,body.admin-on .map-stage.is-panning *{cursor:grabbing!important}
+body.admin-on .map-topbar{border-bottom-color:#e8b86a55}
+
+.deploy-layer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.deploy-mark{position:absolute;width:calc(var(--cw,40px) * .92);height:calc(var(--cw,40px) * .92);transform:translate(-50%,-50%);
+  border:1.5px dashed #9fd2c0aa;border-radius:3px}
+.deploy-mark.enemy{border-color:#f0a58c99}
+.deploy-mark.selected{border-style:solid;border-color:#ffe1a8;box-shadow:0 0 12px #e8b86a88;
+  animation:deploy-pulse 1.6s ease-in-out infinite}
+@keyframes deploy-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.deploy-mark.selected{animation:none}}
+
+/* 배치 패널: 지도를 가리지 않는 플로팅 사이드 패널 */
+.admin-panel{position:fixed;right:18px;top:96px;bottom:18px;width:min(560px,calc(100vw - 36px));z-index:60;
+  display:flex;flex-direction:column;border:1px solid #5d6a52;border-radius:6px;
+  background:linear-gradient(165deg,#1d2a24f5,#121a1cf8 70%);color:var(--text);
+  box-shadow:0 26px 70px #000c,0 0 0 1px #0a141033;backdrop-filter:blur(4px);animation:admin-in .18s ease}
+.admin-panel[hidden]{display:none}
+.admin-panel.collapsed{width:auto;bottom:auto}
+.admin-panel.collapsed .admin-body,.admin-panel.collapsed .cm-foot{display:none}
+.admin-panel.collapsed .cm-head p{display:none}
+@keyframes admin-in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.admin-panel .cm-head{padding:14px 16px 11px;border-bottom:1px solid #d7d0a726;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.admin-panel .cm-head h2{margin:2px 0 4px;font-size:18px;font-weight:500}
+.admin-panel .cm-head p{margin:0;color:#a9b3a2;font-size:10.5px;line-height:1.5}
+.admin-head-actions{display:flex;gap:5px;flex:none}
+.admin-head-actions .icon-button{width:30px;height:30px}
+.admin-body{overflow:auto;padding:11px 14px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.admin-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.admin-tools .outline-button{font-size:10.5px;padding:4px 9px}
+.admin-hint{color:#8f9a8a;font-size:10px;line-height:1.5;flex-basis:100%}
+.admin-hint strong{color:#e7dfbc;font-weight:600}
+.admin-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(180px,.85fr);gap:9px;min-height:0}
+.admin-rosters{display:grid;grid-template-columns:1fr 1fr;gap:7px;min-width:0}
+.admin-roster{min-width:0;border:1px solid #d7d0a71f;border-radius:5px;background:#141f1c;padding:7px}
+.admin-roster h3{margin:0 0 5px;font-size:9.5px;letter-spacing:1.4px;color:#a8b39c;display:flex;justify-content:space-between;font-weight:500}
+.admin-roster h3 em{font-style:normal;color:#d8cba0}
+.admin-roster.enemy h3{color:#d6a294}
+.admin-list{display:grid;grid-template-columns:1fr;gap:3px;max-height:min(44vh,380px);overflow:auto;padding-right:2px}
+.admin-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:6px;padding:3px 5px;border:1px solid transparent;border-radius:3px;background:#1a2723;text-align:left}
+.admin-row img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated}
+.admin-row-copy{display:flex;flex-direction:column;min-width:0}
+.admin-row-name{font-size:10.5px;color:#e9e1c6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-row-name em{margin-left:4px;padding:0 3px;border-radius:2px;background:#2d4c63;color:#bfe0f0;font-size:7.5px;font-style:normal;vertical-align:1px}
+.admin-row-name em.boss{background:#6c2f24;color:#f5cfae}
+.admin-row-sub{font-size:9px;color:#8d9a90}
+.admin-row-pos{font-size:9px;color:#c9bd94;font-variant-numeric:tabular-nums}
+.admin-row:hover{border-color:#d7d0a74d}
+.admin-row.active{border-color:#e8c07a;background:#2a352a;box-shadow:0 0 8px #e8b86a33}
+.admin-row.dead{opacity:.45;filter:grayscale(1)}
+.admin-group-label{margin:5px 0 1px;font-size:8px;letter-spacing:1.2px;color:#8fa9bb;text-transform:uppercase}
+.admin-stats{border:1px solid #d7d0a71f;border-radius:5px;background:#141f1c;padding:8px;display:flex;flex-direction:column;gap:8px}
+.admin-stats h3{margin:0;font-size:9.5px;letter-spacing:1.2px;color:#a8b39c;font-weight:500}
+.admin-stats h3 em{font-style:normal;color:#e9e1c6;letter-spacing:.2px}
+.admin-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.admin-stat-grid span{display:flex;justify-content:space-between;gap:6px;padding:3px 6px;border-radius:3px;background:#1a2723;font-size:10px;color:#aab5a5}
+.admin-stat-grid span i{font-style:normal;color:#efe6c4}
+.admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.admin-actions .outline-button{font-size:10px;padding:5px 6px}
+.outline-button.danger{color:#f0b7a4;border-color:#a963524d}
+.outline-button.danger:hover{background:#6c2f2455;border-color:#e0907a}
+.admin-tip{margin:0;font-size:9.5px;line-height:1.5;color:#909b8f}
+.admin-tip strong{color:#efe1b8}
+.admin-panel .cm-foot{flex:none;padding:10px 14px;border-top:1px solid #d7d0a726;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.admin-foot-note{font-size:10px;color:#8b958a}
+.admin-foot-actions{display:flex;gap:7px}
+.admin-foot-actions .gold-button{font-size:10.5px;padding:6px 12px}
+.admin-pop .pop-item.danger{color:#f3b8a6}
+@media(max-width:1000px){
+  .admin-panel{top:auto;right:10px;left:10px;bottom:10px;width:auto;max-height:62vh}
+  .admin-columns{grid-template-columns:1fr}
+  .admin-list{max-height:26vh}
+}
+@media(max-width:760px){
+  .admin-panel{right:0;left:0;bottom:0;border-radius:6px 6px 0 0;max-height:70vh}
+  .admin-rosters{grid-template-columns:1fr 1fr}
+  .admin-list{max-height:22vh}
+}
+}
+
+/* 배치 모드: 지도 토큰에 바로 선택 표시(별도 마커 레이어 없이) */
+body.admin-on .unit-token{cursor:grab}
+body.admin-on .unit-token::after{content:'';position:absolute;left:50%;top:50%;width:calc(var(--token-size) * 1.02);height:calc(var(--token-size) * 1.02);
+  transform:translate(-50%,-46%);border:1px dashed #9fd2c077;border-radius:4px;pointer-events:none}
+body.admin-on .unit-token.enemy::after{border-color:#f0a58c66}
+body.admin-on .unit-token.admin-selected::after{border-style:solid;border-color:#ffe1a8;box-shadow:0 0 12px #e8b86a88}
+body.admin-on .unit-token.admin-selected .token-image img{filter:drop-shadow(0 0 6px #ffd99a99)}
+
+/* 배치 패널이 열려 있는 동안 지도는 패널 폭만큼 줄여 항상 다 보이게 */
+
+
+/* 지도 클립: JS가 지도 크기·위치를 잡고, .world는 그 안을 꽉 채운다(클릭 좌표 기준 유지). */
+.world-clip{position:absolute;overflow:visible;pointer-events:none;z-index:1}
+.world-clip .world{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:auto;transform-origin:50% 50%}
+/* 관리자 패널은 fixed라 지도 레이아웃을 밀지 않는다(넓은 화면에서만 JS가 지도 폭을 줄인다) */
+
+/* 패널이 열리면 지도 프레임이 줄어드는 대신, 프레임은 그대로 두고 내부에서 비켜 앉는다 */
+
+/* 헤더 액션: 배치 버튼이 좁은 화면에서도 남도록 */
+.heading-actions{flex-wrap:wrap;row-gap:8px;justify-content:flex-end}
+@media(max-width:760px){
+  .heading-actions{display:flex!important;width:100%;margin-left:0;justify-content:flex-start;gap:6px;padding-top:6px;flex-wrap:wrap}
+  .heading-actions .subtle-button{font-size:9px;padding:7px 8px;gap:4px}
+  .heading-actions .weather{display:none!important}
+}
+
+/* 도움말의 관리자 모드 안내 카드 */
+.guide-card.admin-guide{border-color:#e8c07a55;background:linear-gradient(150deg,#2b3122,#1c241d)}
+.guide-card.admin-guide h3{color:#f0d9a4}
+.guide-card.admin-guide kbd{padding:0 4px;border-radius:2px;background:#00000055;border:1px solid #d7d0a73d;font-size:10px}
