@@ -1,2 +1,9 @@
 node_modules/
 *.log
+
+# 로컬 확인용 스크린샷/임시 스크립트
+shots/
+dbg*.mjs
+sv*.mjs
+shot*.mjs
+*.tmp.mjs

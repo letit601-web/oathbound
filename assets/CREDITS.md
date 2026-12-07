@@ -1,8 +1,8 @@
-# OATHBOUND — Chapter 02 asset credits
+# OATHBOUND — asset credits (Chapter 01 탁군 평야 · Chapter 02 광종성)
 
 All art in this prototype comes from the user's selected GitHub collection (`https://github.com/mizael107/2d-assets`) or was generated for this game.
 
-**Unit sprites are now original pixel art** drawn by `pixel_units.py` (40×48, scaled 6×) so the weapon reads at a glance: sword-and-shield infantry, mounted cavalry with a horse in profile, long spearmen, bow archers, healers with a staff, crowned warlords with greatswords and Yellow Turban axemen. Kenney's **Medieval RTS** sprites are still used for scenery (trees, rocks, reeds, barracks, command post) and the Tiny Town tiles for the castle floor/gate. The SVG busts from `create_assets.py` remain only as offline fallbacks when a PNG fails to load.
+**Unit sprites are now original pixel art** drawn by `pixel_units.py` (40×48, scaled 6×) so the weapon reads at a glance: sword-and-shield infantry, mounted cavalry with a horse in profile, long spearmen, bow archers, healers with a staff, crowned warlords with greatswords and Yellow Turban axemen. Kenney's **Medieval RTS** sprites are still used for scenery (trees, rocks, reeds, barracks, command post) and the Tiny Town tiles for the castle floor/gate. Chapter 01's plains map is painted by the same script (`upgrade_assets.py --chapter=ch1`) with grass, a forked dirt trail and the rebel camp's tents, wagon, barrels, banners and campfire. The SVG busts from `create_assets.py` remain only as offline fallbacks when a PNG fails to load.
 
 ## Original pixel unit art (`pixel_units.py`)
 - Drawn for this project, no external character art. Palette harmonised with the Kenney packs below.

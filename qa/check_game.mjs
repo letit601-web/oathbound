@@ -8,6 +8,7 @@ import chromium from '@sparticuz/chromium';
 import fs from 'node:fs';
 
 const PAGE_URL = process.env.QA_URL || 'http://localhost:8788/index.html';
+const CH1_MAP = ['##################','###...f......f.###','##..f.f...ccc...##','#.....f..ccc.f..#.','#..f.....f.c..f..#','#....f..f...f....#','#...f.....f...ff.#','##....f.........##','###..f.f.....f.###','##################'];
 const fails = [];
 const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); if (!cond) fails.push(name); };
 
@@ -29,10 +30,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
 await page.goto(PAGE_URL, { waitUntil: 'networkidle0' });
+await page.evaluate(m => { window.CH1MAPQA = m; }, CH1_MAP);
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: 'networkidle0' });
 await wait(700);
 
 // 1. boot
-const boot = await page.evaluate(() => ({ turn: Oathbound.getState().turn, map: Oathbound.terrain, hasTutorial: !!document.querySelector('.tutorial-panel') }));
+const boot = await page.evaluate(() => ({ turn: Oathbound.getState().turn, map: Oathbound.terrain(), hasTutorial: !!document.querySelector('.tutorial-panel') }));
 ok('boot: turn 1 with clean state', boot.turn === 1, JSON.stringify({ turn: boot.turn }));
 ok('boot: no tutorial panel in the command sidebar', boot.hasTutorial === false);
 ok('boot: in-game terrain matches assets/terrain.json', JSON.stringify(norm(boot.map)) === JSON.stringify(norm(terrain)), `${boot.map.length} rows / ${boot.map[0].length} cols`);
@@ -81,7 +85,7 @@ ok('party: Lu Zhi can be selected and ordered', luOrder === 'luzhi', JSON.string
 const gsOrder = await page.evaluate(() => { const before = Oathbound.getState().selected; Oathbound.select('gongsun'); return Oathbound.getState().selected; });
 ok('party: Gongsun Zan is auto and cannot be ordered', gsOrder !== 'gongsun');
 const wallReach = await page.evaluate(() => {
-  const map = Oathbound.terrain, walls = [];
+  const map = Oathbound.terrain(), walls = [];
   map.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'D') walls.push(`${x},${y}`); }));
   const reach = Oathbound.reachOf('gongsun');
   return { walls: walls.length, onWall: reach.filter(c => walls.includes(c)) };
@@ -145,8 +149,8 @@ ok('turn: enemy phase resolves and returns control on turn 2', turn === 2, `turn
 
 // 6. save + reload
 await wait(400);
-const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_sanguo_v4'); return raw ? JSON.parse(raw) : null; });
-ok('save: sanguo save slot written', !!saved && saved.version === 7, saved ? `v${saved.version} turn ${saved.turn}` : 'missing');
+const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_save_v8'); return raw ? JSON.parse(raw) : null; });
+ok('save: chapter save slot written', !!saved && saved.version === 8 && saved.chapter === 'ch2', saved ? `v${saved.version} ${saved.chapter} turn ${saved.turn}` : 'missing');
 ok('save: save file carries level and EXP', !!saved && saved.units.every(u => Number.isFinite(u.level) && Number.isFinite(u.exp)));
 await page.reload({ waitUntil: 'networkidle0' });
 await wait(700);
@@ -162,6 +166,7 @@ ok('save: auto-support role survives reload (Gongsun Zan stays NPC)', JSON.strin
 
 // 7. modals
 const panels = ['guide', 'formation', 'codex', 'story', 'settings', 'credits', 'log'];
+const chapterPanels = ['chapter'];
 for (const name of panels) {
   await page.evaluate(n => document.querySelector(`[data-panel="${n}"]`).click(), name);
   const open = await page.evaluate(() => document.getElementById('appModal').open);
@@ -197,11 +202,73 @@ const rewards = await page.evaluate(() => {
 });
 ok('exp: a heal grants 10 EXP to the healer', rewards.heal === 10, JSON.stringify(rewards));
 
+// 7d. chapter selection: both chapters are playable on their own
+const chMeta = await page.evaluate(() => Oathbound.chapters());
+ok('chapters: two standalone chapters are offered', chMeta.length === 2 && chMeta.map(c => c.id).join(',') === 'ch1,ch2', JSON.stringify(chMeta.map(c => c.id)));
+ok('chapters: chapter 1 is the oath in the reeds (3 brothers, Zheng Yuanzhi)',
+  chMeta[0].title === '탁군 평야' && chMeta[0].boss.join(',') === 'zhengyuan' && chMeta[0].party.length === 3, JSON.stringify(chMeta[0].party));
+ok('chapters: chapter 2 keeps the twin bosses', chMeta[1].boss.sort().join(',') === 'bao,liang', JSON.stringify(chMeta[1].boss));
+
+await page.evaluate(() => Oathbound.switchChapter('ch1'));
+await wait(700);
+const ch1 = await page.evaluate(() => {
+  const s = Oathbound.getState(), info = Oathbound.stageInfo();
+  return {
+    info, units: s.units.length, map: Oathbound.terrain(),
+    title: document.getElementById('chapterTitle').textContent,
+    number: document.getElementById('chapterNumber').textContent,
+    header: document.getElementById('headerChapter').textContent,
+    objective: document.getElementById('objectiveTitle').textContent,
+    art: document.querySelector('.map-art').getAttribute('src'),
+    party: [...document.querySelectorAll('[data-ally]')].map(n => n.dataset.ally),
+    legend: document.getElementById('terrainLegend').innerText.replace(/\s+/g, ' ').trim()
+  };
+});
+ok('chapter 1: the plains load with its own 18×10 terrain', JSON.stringify(norm(ch1.map)) === JSON.stringify(CH1_MAP), ch1.map.length + ' rows');
+ok('chapter 1: header, objective and map art swap to the plains', ch1.title === '탁군 평야' && ch1.number === '01' && ch1.header === '제1장' && ch1.objective.includes('정원지') && ch1.art.includes('plains-ch1'), JSON.stringify({ title: ch1.title, obj: ch1.objective, art: ch1.art }));
+ok('chapter 1: three brothers deploy with no auto support', ch1.units === 10 && JSON.stringify(ch1.party) === '["liubei","guanyu","zhangfei"]', JSON.stringify(ch1.party));
+ok('chapter 1: the terrain legend only lists terrain used', !ch1.legend.includes('해자') && !ch1.legend.includes('성문'), ch1.legend);
+const ch1Spawn = await page.evaluate(() => Oathbound.getState().units.map(u => ({ id: u.id, x: u.x, y: u.y, hp: u.hp })));
+ok('chapter 1: every spawn sits on the plains map', ch1Spawn.every(u => ch1.map[u.y][u.x] !== '#'), ch1Spawn.filter(u => ch1.map[u.y][u.x] === '#').map(u => u.id).join(',') || 'none');
+const ch1Reach = await page.evaluate(() => Oathbound.reachOf('liubei'));
+ok('chapter 1: Liu Bei can path across the plain', ch1Reach.length > 3 && !ch1Reach.some(c => { const [x, y] = c.split(',').map(Number); return ch1.map[y][x] === '#'; }), `${ch1Reach.length} cells`);
+const zheng = await page.evaluate(() => Oathbound.getState().units.find(u => u.id === 'zhengyuan'));
+ok('chapter 1: Zheng Yuanzhi guards the camp as a boss', !!zheng && zheng.boss === true && zheng.team === 'e', JSON.stringify({ hp: zheng?.hp, level: zheng?.level }));
+
+// enemy phase resolves on the plains too
+await page.evaluate(() => document.getElementById('endTurn').click());
+await page.waitForFunction("!Oathbound.getState().busy && Oathbound.getState().phase === 'p'", { timeout: 25000 }).catch(() => {});
+const ch1Turn = await page.evaluate(() => ({ turn: Oathbound.getState().turn, chapter: Oathbound.getState().chapter, prog: Oathbound.progress() }));
+ok('chapter 1: the enemy phase resolves on the plains', ch1Turn.turn === 2 && ch1Turn.chapter === 'ch1', JSON.stringify({ turn: ch1Turn.turn }));
+
+// per-chapter saves survive a reload and stay separate
+await wait(400);
+const prog = await page.evaluate(() => Oathbound.progress());
+ok('saves: progress is tracked per chapter', !!prog.chapters.ch1.save && prog.current === 'ch1', JSON.stringify({ current: prog.current, hasCh1: !!prog.chapters.ch1.save }));
+await page.reload({ waitUntil: 'networkidle0' });
+await wait(800);
+const afterReload = await page.evaluate(() => ({ chapter: Oathbound.getState().chapter, turn: Oathbound.getState().turn, title: document.getElementById('chapterTitle').textContent }));
+ok('saves: reload resumes chapter 1 where it stopped', afterReload.chapter === 'ch1' && afterReload.turn === 2, JSON.stringify(afterReload));
+
+// switching back to chapter 2 starts its own fresh sortie
+await page.evaluate(() => Oathbound.newSortie('ch2'));
+await wait(700);
+const back2 = await page.evaluate(() => ({ chapter: Oathbound.getState().chapter, n: Oathbound.getState().units.length, boss: Oathbound.stageInfo().boss, title: document.getElementById('chapterTitle').textContent, number: document.getElementById('chapterNumber').textContent }));
+ok('chapters: switching back restores the castle stage', back2.chapter === 'ch2' && back2.n === 12 && back2.boss.sort().join(',') === 'bao,liang' && back2.number === '02', JSON.stringify(back2));
+ok('chapters: both chapter saves coexist', await page.evaluate(() => { const p = Oathbound.progress(); return !!p.chapters.ch1.save && p.chapters.ch1.cleared === false; }));
+
+// the chapter dialog opens from the header button and lists both chapters
+await page.evaluate(() => document.querySelector('[data-panel="chapter"]').click());
+await wait(400);
+const dialog = await page.evaluate(() => ({ open: document.getElementById('chapterModal').open, cards: document.querySelectorAll('#chapterList .chapter-slot').length, buttons: [...document.querySelectorAll('#chapterList [data-chapter]')].map(b => b.dataset.chapter + ':' + b.dataset.mode) }));
+ok('chapters: selector dialog lists both chapters with launch buttons', dialog.open && dialog.cards === 2 && dialog.buttons.some(b => b.startsWith('ch1')) && dialog.buttons.some(b => b.startsWith('ch2')), JSON.stringify(dialog.buttons));
+await page.evaluate(() => document.getElementById('chapterDialogClose').click());
+
 // 8. viewport sweep (no horizontal overflow)
 for (const [w, h] of [[1440, 1000], [1280, 900], [1024, 768], [900, 900], [390, 844]]) {
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await wait(400);
-  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth, mapH: document.getElementById('mapStage').clientHeight }));
+  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth, mapH: document.getElementById('mapStage').clientHeight, dialog: document.getElementById('chapterModal').open }));
   ok(`layout ${w}px: no horizontal overflow`, m.sw <= m.iw + 1, JSON.stringify(m));
 }
 

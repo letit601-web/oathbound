@@ -244,3 +244,81 @@
 .terrain-legend{z-index:3}
 .north-compass{z-index:3}
 @media(max-width:760px){.terrain-legend{display:none}.north-compass{display:none}}
+
+/* ---------- 챕터 선택 ---------- */
+.crumb{display:inline-flex;align-items:center;gap:5px;border:0;background:none;color:inherit;font:inherit;font-size:9px;letter-spacing:1.6px;text-transform:uppercase;cursor:pointer;opacity:.72;padding:0}
+.crumb:hover{opacity:1;color:#f0e6c4}
+.crumb .icon{width:12px;height:12px}
+.chapter-number{position:relative}
+.chapter-number b{font-weight:400;display:block;line-height:1}
+.chapter-switch{display:inline-flex;align-items:center;gap:4px;margin-top:7px;padding:3px 7px;border:1px solid #d7d0a736;border-radius:3px;background:#15222080;color:#d9d2ad;font-family:var(--sans);font-size:8px;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;transition:border-color .2s,color .2s}
+.chapter-switch:hover{border-color:#d8c58a99;color:#f3e7bc}
+.chapter-switch .icon{width:11px;height:11px}
+.map-label.is-flag{display:inline-flex;align-items:center;gap:5px;font-family:var(--sans);font-size:9px;letter-spacing:.6px;color:#f2e6bd;background:#1220198c;border:1px solid #d8c58a44;border-radius:2px;padding:3px 7px;text-shadow:0 1px 3px #0a1410}
+.map-label.is-flag .icon{width:11px;height:11px;color:#e6cf8b}
+
+/* 챕터 선택 다이얼로그 */
+.chapter-modal{width:min(920px,94vw);max-height:88vh;padding:0;border:1px solid #4d5a4d;border-radius:6px;background:linear-gradient(165deg,#1b2723,#131b1d 65%);color:var(--text);box-shadow:0 30px 90px #000a,0 0 0 1px #0a0f0e inset;overflow:hidden}
+.chapter-modal::backdrop{background:#070d0c9e;backdrop-filter:blur(3px)}
+.chapter-modal[open]{display:flex;flex-direction:column;animation:modal-in .22s ease}
+.cm-head{display:flex;justify-content:space-between;gap:20px;padding:22px 24px 16px;border-bottom:1px solid #d7d0a71f}
+.cm-head h2{margin:6px 0 6px;font-family:var(--serif);font-weight:500;font-size:26px;letter-spacing:.4px;color:#f1e7c6}
+.cm-head p{margin:0;max-width:60ch;font-size:11px;line-height:1.7;color:#a9b3a6}
+.cm-now{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid #d7d0a71f;background:#0f1a1799}
+.cm-now-label{font-size:8px;letter-spacing:2px;color:#8d9a8b}
+.cm-now-body{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cm-now-body strong{font-family:var(--serif);font-size:15px;color:#efe4bf;font-weight:500}
+.cm-now-status{margin-left:auto;font-size:10px;color:#cdbd8d;letter-spacing:.6px}
+.cm-now-track{flex:1;min-width:90px;height:3px;background:#243330;border-radius:2px;overflow:hidden}
+.cm-now-track i{display:block;height:100%;width:8%;background:linear-gradient(90deg,#8fae7a,#e3cf8c);border-radius:2px;transition:width .3s}
+.chapter-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;padding:18px 24px;overflow-y:auto}
+.chapter-slot{display:flex;flex-direction:column;border:1px solid #d7d0a726;border-radius:5px;background:#16211e;overflow:hidden;transition:border-color .2s,transform .2s}
+.chapter-slot:hover{border-color:#d8c58a66;transform:translateY(-2px)}
+.chapter-slot.is-active{border-color:#9fbe87aa;box-shadow:0 0 0 1px #9fbe8744 inset}
+.cs-art{position:relative;height:118px;overflow:hidden;background:#0e1715}
+.cs-art img{width:100%;height:100%;object-fit:cover;object-position:50% 42%;opacity:.82}
+.cs-art:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0e1715aa 0,#0e171500 35%,#16211e 100%)}
+.cs-body{padding:13px 15px 15px;display:flex;flex-direction:column;gap:7px;flex:1}
+.cs-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cs-no{font-family:var(--serif);font-size:10px;letter-spacing:2px;color:#b8ae8b}
+.cs-status{margin-left:auto;font-size:8px;letter-spacing:1.2px;text-transform:uppercase;padding:2px 6px;border-radius:2px;border:1px solid #d7d0a72e;color:#96a08f}
+.cs-status.is-live{border-color:#d8c58a77;color:#f0dfa8;background:#d8c58a14}
+.cs-status.is-done{border-color:#8fae7a77;color:#c8e0b4;background:#8fae7a12}
+.cs-body h3{margin:0;font-family:var(--serif);font-weight:500;font-size:19px;color:#f2ead1;letter-spacing:.2px}
+.cs-sub{margin:0;font-size:10px;color:#a9b3a6;letter-spacing:.3px}
+.cs-brief{margin:2px 0 0;font-size:11px;line-height:1.65;color:#9faa9c;min-height:2.6em}
+.cs-meta{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 0;padding:0;list-style:none;font-size:9px;color:#94a08f}
+.cs-meta li{display:inline-flex;align-items:center;gap:4px}
+.cs-meta .icon{width:11px;height:11px;color:#c2b98d}
+.cs-actions{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.cs-actions button{flex:1;min-height:30px;font-size:11px}
+.cm-foot{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 24px 16px;border-top:1px solid #d7d0a71f;font-size:10px;color:#8d9a8b}
+#chapterLaunch{display:inline-flex;align-items:center;gap:6px;min-height:30px;font-size:10px}
+#chapterLaunch .icon{width:12px;height:12px}
+@media(max-width:760px){
+  .chapter-modal{width:100vw;max-width:100vw;max-height:92vh;border-radius:0}
+  .cm-head{padding:16px 16px 12px}
+  .cm-head h2{font-size:21px}
+  .cm-now{padding:10px 16px;flex-wrap:wrap;gap:8px}
+  .chapter-list{padding:14px 16px;gap:12px;grid-template-columns:1fr}
+  .cs-art{height:92px}
+  .cm-foot{padding:10px 16px 14px;flex-direction:column;align-items:stretch}
+  .chapter-switch span{display:none}
+  .chapter-switch{padding:3px 5px}
+}
+/* 챕터별 분위기(색 그레이딩) */
+body[data-chapter="ch1"]{--stage-tint:#e9d79b}
+.stage-ch1 .map-vignette{background:radial-gradient(ellipse at 42% 40%,transparent 46%,#1b241455 100%)}
+/* 지도 라벨은 항상 절대 배치(챕터별 좌표는 JS 인라인) */
+.map-frame .plains-label,.map-frame .forest-label,.map-frame .kingdom-label,.map-frame .landing-label{position:absolute;box-sizing:border-box}
+/* 챕터 선택: 카드 아트가 줄어들지 않게, 스크롤 영역 높이 계산 수정 */
+.cs-art{flex:none}
+.chapter-list{min-height:0}
+.chapter-modal[open]{max-height:92vh}
+.chapter-modal .cm-head{flex:none}
+.chapter-modal .cm-now{flex:none}
+.chapter-modal .cm-foot{flex:none}
+@media(max-width:760px){
+  .chapter-modal[open]{max-height:100vh;height:100vh;width:100vw;margin:0}
+  .cm-now-track{display:none}
+}
