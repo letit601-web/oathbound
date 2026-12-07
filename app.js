@@ -1060,8 +1060,9 @@
     }
     if (best) {
       S.focused = e.id; renderInspector(); await walk(e, pathTo(reach, best.x, best.y)); await delay(200); await battle(e, best.target);
-    } else if (e.mv && dist(e, near) <= 8) {
-      if (e.boss) return;                 // 수비장은 성문을 지킨다
+    } else if (e.mv && dist(e, near) <= (STAGE.id === 'ch3' ? 99 : 8)) {
+      // 호뢰관에서는 동탁군이 관문 밖으로 나와 동맹군을 맞이한다(관문이 열린 뒤에는 두목도 추격).
+      if (e.boss && STAGE.id !== 'ch3') return;                 // 다른 챕터의 수비장은 성문을 지킨다
       let target = [e.x, e.y], min = dist(e, near);
       for (const [x, y] of options) {
         const n = Math.abs(x - near.x) + Math.abs(y - near.y); if (n < min) { min = n; target = [x, y]; }
