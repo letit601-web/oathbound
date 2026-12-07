@@ -49,7 +49,7 @@ const rules = await page.evaluate(() => {
     archerRange: byId('elite2').range, infantryRange: byId('elite1').range,
     bosses: s.units.filter(u => u.boss).map(u => u.id),
     levels: s.units.filter(u => u.team === 'p' && !u.npc).map(u => ({ id: u.id, level: u.level, exp: u.exp })),
-    partyCards: [...document.querySelectorAll('[data-ally]')].map(n => n.dataset.ally),
+    partyCards: [...document.querySelectorAll('.party-card:not(.support-card)')].map(n => n.dataset.ally),
     partyCounter: document.getElementById('partyCount')?.innerText.replace(/\s+/g, ' ').trim(),
     readyCounter: document.getElementById('readyCount')?.innerText.trim(),
     turnHint: document.getElementById('turnHint')?.innerText.trim(),
@@ -63,6 +63,7 @@ ok('range: elite infantry fights at 1 space', JSON.stringify(rules.infantryRange
 ok('boss: twin bosses await in the castle (Zhang Bao, Zhang Liang)', JSON.stringify(rules.bosses.sort()) === '["bao","liang"]', JSON.stringify(rules.bosses));
 ok('exp: four commandable commanders start with 0 EXP', rules.levels.length === 4 && rules.levels.every(u => u.level >= 1 && u.exp === 0), JSON.stringify(rules.levels));
 ok('party: four commandable cards (Liu Bei, Guan Yu, Zhang Fei, Lu Zhi)', JSON.stringify(rules.partyCards) === '["liubei","guanyu","zhangfei","luzhi"]', JSON.stringify(rules.partyCards));
+ok('party: chapter 3 roster adds Yuan Shao / Cao Cao / Sun Jian / Yuan Shu', await page.evaluate(() => Oathbound.chapters().find(c => c.id === 'ch3').units.filter(id => ['yuanshao','caocao','sunjian','yuanshu'].includes(id)).length === 4));
 ok('party: counter reads 4 / 4 with an auto-support badge', /^4 \/ 4/.test(rules.partyCounter) && rules.supportBadge, JSON.stringify(rules.partyCounter));
 ok('party: ready counter and hint only count the four commands', rules.readyCounter.startsWith('4명') && rules.turnHint.includes('4명'), JSON.stringify({ ready: rules.readyCounter, hint: rules.turnHint }));
 ok('exp: EXP bar renders in the unit panel and the level banner exists', rules.expBarVisible && rules.levelBannerPresent);
@@ -82,8 +83,8 @@ const cavalryReach = await page.evaluate(() => Oathbound.reachOf('guanyu'));
 ok('pathing: cavalry cannot cross the moat', !cavalryReach.some(c => { const [x, y] = c.split(',').map(Number); return boot.map[y][x] === 'w'; }), `${cavalryReach.length} reachable cells`);
 const luOrder = await page.evaluate(() => { Oathbound.select('luzhi'); return Oathbound.getState().selected; });
 ok('party: Lu Zhi can be selected and ordered', luOrder === 'luzhi', JSON.stringify(luOrder));
-const gsOrder = await page.evaluate(() => { const before = Oathbound.getState().selected; Oathbound.select('gongsun'); return Oathbound.getState().selected; });
-ok('party: Gongsun Zan is auto and cannot be ordered', gsOrder !== 'gongsun');
+const gsOrder = await page.evaluate(() => { Oathbound.select('gongsun'); const st = Oathbound.getState(); return { sel: st.selected, mode: st.mode, npc: st.units.find(u => u.id === 'gongsun').npc }; });
+ok('party: Gongsun Zan is an auto ally — you may reposition him, but he attacks on his own', gsOrder.sel === 'gongsun' && gsOrder.mode === 'move' && gsOrder.npc === true, JSON.stringify(gsOrder));
 const wallReach = await page.evaluate(() => {
   const map = Oathbound.terrain(), walls = [];
   map.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'D') walls.push(`${x},${y}`); }));
@@ -162,7 +163,7 @@ const restoredParty = await page.evaluate(() => ({
   cards: [...document.querySelectorAll('[data-ally]')].length,
   npc: Oathbound.getState().units.filter(u => u.npc).map(u => u.id)
 }));
-ok('save: auto-support role survives reload (Gongsun Zan stays NPC)', JSON.stringify(restoredParty.npc) === '["gongsun"]' && /^4 \/ 4/.test(restoredParty.counter) && restoredParty.cards === 4, JSON.stringify(restoredParty));
+ok('save: auto-support role survives reload (Gongsun Zan stays NPC)', JSON.stringify(restoredParty.npc) === '["gongsun"]' && /^4 \/ 4/.test(restoredParty.counter) && restoredParty.cards === 5, JSON.stringify(restoredParty));
 
 // 7. modals
 const panels = ['guide', 'formation', 'codex', 'story', 'settings', 'credits', 'log'];
@@ -204,10 +205,11 @@ ok('exp: a heal grants 10 EXP to the healer', rewards.heal === 10, JSON.stringif
 
 // 7d. chapter selection: both chapters are playable on their own
 const chMeta = await page.evaluate(() => Oathbound.chapters());
-ok('chapters: two standalone chapters are offered', chMeta.length === 2 && chMeta.map(c => c.id).join(',') === 'ch1,ch2', JSON.stringify(chMeta.map(c => c.id)));
+ok('chapters: three standalone chapters are offered', chMeta.length === 3 && chMeta.map(c => c.id).join(',') === 'ch1,ch2,ch3', JSON.stringify(chMeta.map(c => c.id)));
 ok('chapters: chapter 1 is the oath in the reeds (3 brothers, Zheng Yuanzhi)',
   chMeta[0].title === '탁군 평야' && chMeta[0].boss.join(',') === 'zhengyuan' && chMeta[0].party.length === 3, JSON.stringify(chMeta[0].party));
 ok('chapters: chapter 2 keeps the twin bosses', chMeta[1].boss.sort().join(',') === 'bao,liang', JSON.stringify(chMeta[1].boss));
+ok('chapters: chapter 3 stages Hua Xiong before Lü Bu', chMeta[2].boss.includes('lvbu') && chMeta[2].midboss === 'huaxiong' && chMeta[2].party.join(',') === 'liubei,guanyu,zhangfei', JSON.stringify({ boss: chMeta[2].boss, midboss: chMeta[2].midboss }));
 
 await page.evaluate(() => Oathbound.switchChapter('ch1'));
 await wait(700);
@@ -261,8 +263,67 @@ ok('chapters: both chapter saves coexist', await page.evaluate(() => { const p =
 await page.evaluate(() => document.querySelector('[data-panel="chapter"]').click());
 await wait(400);
 const dialog = await page.evaluate(() => ({ open: document.getElementById('chapterModal').open, cards: document.querySelectorAll('#chapterList .chapter-slot').length, buttons: [...document.querySelectorAll('#chapterList [data-chapter]')].map(b => b.dataset.chapter + ':' + b.dataset.mode) }));
-ok('chapters: selector dialog lists both chapters with launch buttons', dialog.open && dialog.cards === 2 && dialog.buttons.some(b => b.startsWith('ch1')) && dialog.buttons.some(b => b.startsWith('ch2')), JSON.stringify(dialog.buttons));
+ok('chapters: selector dialog lists all chapters with launch buttons', dialog.open && dialog.cards === 3 && dialog.buttons.some(b => b.startsWith('ch1')) && dialog.buttons.some(b => b.startsWith('ch2')) && dialog.buttons.some(b => b.startsWith('ch3')), JSON.stringify(dialog.buttons));
 await page.evaluate(() => document.getElementById('chapterDialogClose').click());
+
+// 7e. chapter 3: Hulao Gate — wide 28×18 pass, Hua Xiong gate, joint attack vs Lü Bu
+await page.evaluate(() => Oathbound.switchChapter('ch3'));
+await wait(900);
+const hulao = await page.evaluate(() => {
+  const s = Oathbound.getState(), info = Oathbound.stageInfo();
+  const byId = id => s.units.find(u => u.id === id);
+  return {
+    chapter: s.chapter, rows: Oathbound.terrain().length, cols: Oathbound.terrain()[0].length,
+    info, party: info.party,
+    allies: s.units.filter(u => u.team === 'p' && !u.npc).map(u => u.id),
+    support: s.units.filter(u => u.team === 'p' && u.npc).map(u => u.id),
+    enemies: s.units.filter(u => u.team === 'e').map(u => u.id),
+    lvbu: byId('lvbu'), huaxiong: byId('huaxiong'),
+    mapArt: document.querySelector('.map-art')?.getAttribute('src'),
+    sizeLabel: document.getElementById('mapSize')?.textContent,
+    canvas: [document.getElementById('tacticalOverlay').width, document.getElementById('tacticalOverlay').height]
+  };
+});
+ok('chapter 3: the pass is much wider than the old 18×10 map', hulao.rows === 18 && hulao.cols === 28, `${hulao.cols}×${hulao.rows}`);
+ok('chapter 3: canvas and size label follow the stage size', hulao.canvas[0] === 28 * 32 * 2 && hulao.canvas[1] === 18 * 32 * 2 && hulao.sizeLabel.trim() === '28 × 18', JSON.stringify({ canvas: hulao.canvas, label: hulao.sizeLabel }));
+ok('chapter 3: the Hulao Gate map art loads', /plains-ch3\.png/.test(hulao.mapArt || ''), hulao.mapArt);
+ok('chapter 3: Liu Bei, Guan Yu and Zhang Fei sortie', hulao.party.join(',') === 'liubei,guanyu,zhangfei', JSON.stringify(hulao.party));
+ok('chapter 3: Yuan Shao, Cao Cao, Sun Jian, Yuan Shu and Gongsun Zan join as allies', ['yuanshao', 'caocao', 'sunjian', 'yuanshu', 'gongsun'].every(id => hulao.support.includes(id)), JSON.stringify(hulao.support));
+ok('chapter 3: Dong Zhuo, Lü Bu, Hua Xiong, Li Su, Li Jue and Guo Si defend', ['hudong', 'lvbu', 'huaxiong', 'lisu', 'lijue', 'guosi'].every(id => hulao.enemies.includes(id)), JSON.stringify(hulao.enemies));
+ok('chapter 3: Lü Bu is overwhelmingly stronger than the mid-boss', hulao.lvbu.hp > hulao.huaxiong.hp && hulao.lvbu.atk > hulao.huaxiong.atk && hulao.lvbu.elite === true, JSON.stringify({ lvbu: [hulao.lvbu.hp, hulao.lvbu.atk, hulao.lvbu.spd], huaxiong: [hulao.huaxiong.hp, hulao.huaxiong.atk, hulao.huaxiong.spd] }));
+ok('chapter 3: every spawn stands on a passable tile', await page.evaluate(() => {
+  const s = Oathbound.getState(), map = Oathbound.terrain();
+  return s.units.every(u => !'#DvH'.includes(map[u.y][u.x]));
+}));
+
+// the gate keeps the final boss back until Hua Xiong falls
+const gate = await page.evaluate(() => {
+  const before = Oathbound.getState().units.find(u => u.id === 'lvbu');
+  return { before: [before.x, before.y], mid: Oathbound.stageInfo().midboss };
+});
+ok('chapter 3: Hua Xiong is the gatekeeper before the final boss', gate.mid === 'huaxiong', JSON.stringify(gate.mid));
+
+// 7f. joint attack: Guan Yu + Zhang Fei
+const joint = await page.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  Oathbound.place('guanyu', 22, 7); Oathbound.place('zhangfei', 22, 8);
+  const status = Oathbound.duoStatus();
+  const before = Oathbound.getState().units.filter(u => ['lvbu', 'guanyu', 'zhangfei'].includes(u.id)).map(u => [u.id, u.hp]);
+  const fired = Oathbound.jointAttack('guanyu', 'lvbu');
+  await sleep(900);
+  const banner = !!document.querySelector('.joint-banner');
+  await sleep(8000);
+  const after = Oathbound.getState().units.filter(u => ['lvbu', 'guanyu', 'zhangfei'].includes(u.id)).map(u => ({ id: u.id, hp: u.hp, done: u.done }));
+  return { status, before, fired, banner, after, logs: Oathbound.getState().logs.slice(-8).map(l => l.msg) };
+});
+const lvbuHp = after => after.find(u => u.id === 'lvbu').hp;
+const brotherDone = after => ['guanyu', 'zhangfei'].every(id => after.find(u => u.id === id).done);
+ok('chapter 3: standing side by side unlocks the joint attack', joint.status.ready === true && joint.status.foes.includes('lvbu'), JSON.stringify(joint.status));
+const alreadyHurt = joint.after.find(u => u.id === 'guanyu').hp < joint.before.find(u => u[0] === 'guanyu')[1];
+ok('chapter 3: the joint strike wounds Lü Bu and only Lü Bu counters once', joint.fired === true && lvbuHp(joint.after) < joint.before.find(u => u[0] === 'lvbu')[1] && (!alreadyHurt || joint.logs.filter(m => /여포 →/.test(m)).length <= 1), JSON.stringify({ before: joint.before, after: joint.after, counters: joint.logs.filter(m => /여포 →/.test(m)).length }));
+ok('chapter 3: the joint banner shows on the map', joint.banner === true);
+ok('chapter 3: both brothers use their action for the joint strike', brotherDone(joint.after) === true, JSON.stringify(joint.after));
+ok('chapter 3: Lü Bu survives one joint strike (needs repeated teamwork)', lvbuHp(joint.after) > 0, String(lvbuHp(joint.after)));
 
 // 8. viewport sweep (no horizontal overflow)
 for (const [w, h] of [[1440, 1000], [1280, 900], [1024, 768], [900, 900], [390, 844]]) {

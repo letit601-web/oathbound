@@ -12,7 +12,10 @@
   assets/plains-map.png  1152×640 (18×10 칸, 64px/칸, 맵 좌표계와 동일)
   assets/units/*.png     128×160 카드 일러스트 + 지도 토큰(token_*.png)
 
-실행: python3 upgrade_assets.py  (Pillow 필요)
+  assets/plains-ch1.png  1152×640 (제1장, 18×10)
+  assets/plains-ch3.png  1792×1152 (제3장 호뢰관, 28×18 — build_hulao.py에 위임)
+
+실행: python3 upgrade_assets.py [--chapter=ch1|ch2|ch3] [--map-only]  (Pillow 필요)
 """
 from PIL import Image, ImageDraw, ImageFilter
 from pathlib import Path
@@ -21,6 +24,11 @@ import json, math, random, sys
 A = Path('/home/user/oathbound/assets')
 # 챕터별로 지형 JSON·난수 시드·출력 파일이 다르다.
 CHAPTER = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--chapter=')), 'ch2')
+# 제3장 호뢰관은 28×18 전용 생성기로 위임한다(칸당 64px, 1792×1152).
+if CHAPTER == 'ch3':
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name('build_hulao.py')), run_name='__main__')
+    raise SystemExit(0)
 MAP_FILE = 'terrain.json' if CHAPTER == 'ch2' else f'terrain-{CHAPTER}.json'
 OUT_FILE = 'plains-map.png' if CHAPTER == 'ch2' else f'plains-{CHAPTER}.png'
 random.seed(23 if CHAPTER == 'ch2' else 71)
