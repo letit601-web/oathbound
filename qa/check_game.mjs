@@ -325,6 +325,76 @@ ok('chapter 3: the joint banner shows on the map', joint.banner === true);
 ok('chapter 3: both brothers use their action for the joint strike', brotherDone(joint.after) === true, JSON.stringify(joint.after));
 ok('chapter 3: Lü Bu survives one joint strike (needs repeated teamwork)', lvbuHp(joint.after) > 0, String(lvbuHp(joint.after)));
 
+// 7g. admin mode: place your own units and start from that layout
+await page.evaluate(() => Oathbound.switchChapter('ch2'));
+await wait(700);
+const adminOpen = await page.evaluate(() => {
+  document.getElementById('adminToggle').click();
+  const panel = document.getElementById('adminModal');
+  const st = Oathbound.getState();
+  return { open: !panel.hidden, mode: st.mode, rows: document.querySelectorAll('[data-admin-unit]').length,
+    units: st.units.length, selected: document.querySelector('.unit-token.admin-selected')?.dataset.unit || null,
+    aria: document.getElementById('adminToggle').getAttribute('aria-pressed') };
+});
+ok('admin: the deploy panel opens from the header button', adminOpen.open === true && adminOpen.rows === adminOpen.units && adminOpen.aria === 'true', JSON.stringify({ rows: adminOpen.rows, units: adminOpen.units }));
+ok('admin: the first commander is preselected for placement', adminOpen.selected === 'liubei' && adminOpen.mode === 'admin', JSON.stringify(adminOpen));
+const adminPlace = await page.evaluate(() => {
+  const before = Oathbound.getState().units.find(u => u.id === 'liubei');
+  // 지도에서 6,6 칸을 클릭한 것과 같은 경로
+  const r = document.getElementById('world').getBoundingClientRect();
+  return { before: [before.x, before.y], x: r.left + (6 + .5) / 18 * r.width, y: r.top + (6 + .5) / 10 * r.height };
+});
+await page.mouse.click(adminPlace.x, adminPlace.y);
+await wait(350);
+const placed = await page.evaluate(() => { const u = Oathbound.getState().units.find(u => u.id === 'liubei'); return [u.x, u.y]; });
+ok('admin: clicking a tile moves the selected unit there', placed[0] === 6 && placed[1] === 6, JSON.stringify({ before: adminPlace.before, after: placed }));
+const adminEdit = await page.evaluate(() => {
+  document.querySelector('[data-admin-unit="bao"]').click();
+  const before = Oathbound.getState().units.find(u => u.id === 'bao').hp;
+  document.getElementById('adminAttack').click();
+  return { selected: document.getElementById('adminSelName').textContent, changed: document.querySelector('.admin-stat-grid')?.textContent.includes('HP') };
+});
+ok('admin: an enemy can be selected and edited', adminEdit.selected.includes('장보'), adminEdit.selected);
+const adminStatButtons = await page.evaluate(() => {
+  const hp = () => Oathbound.getState().units.find(u => u.id === 'guanyu').hp;
+  document.querySelector('[data-admin-unit="guanyu"]').click();
+  document.getElementById('adminKill').click(); const killed = hp();
+  document.getElementById('adminKill').click(); const revived = hp();
+  document.getElementById('adminHold').click(); const held = Oathbound.getState().units.find(u => u.id === 'guanyu').done;
+  return { killed, revived, held };
+});
+ok('admin: knock out and revive toggle a unit', adminStatButtons.killed === 0 && adminStatButtons.revived > 0, JSON.stringify(adminStatButtons));
+ok('admin: the hold button toggles this turn action', adminStatButtons.held === true, JSON.stringify(adminStatButtons));
+const adminLocked = await page.evaluate(() => { const before = Oathbound.getState().turn; document.getElementById('endTurn').click(); return { before, after: Oathbound.getState().turn, phase: Oathbound.getState().phase }; });
+await wait(500);
+ok('admin: the enemy phase is paused while deploying', adminLocked.after === adminLocked.before && adminLocked.phase === 'p', JSON.stringify(adminLocked));
+await page.evaluate(() => document.getElementById('adminApply').click());
+await wait(600);
+const adminApplied = await page.evaluate(() => {
+  const st = Oathbound.getState(); const u = st.units.find(x => x.id === 'liubei');
+  const raw = JSON.parse(localStorage.getItem('oathbound_save_v8') || 'null');
+  return { panel: document.getElementById('adminModal').hidden, mode: st.mode, liubei: [u.x, u.y], saved: raw ? raw.units.find(x => x.id === 'liubei').x : null };
+});
+ok('admin: applying keeps the new layout and resumes play', adminApplied.panel === true && adminApplied.mode === 'idle' && adminApplied.liubei[0] === 6, JSON.stringify(adminApplied));
+ok('admin: the arranged layout is written to the chapter save', adminApplied.saved === 6, JSON.stringify(adminApplied));
+const adminCancel = await page.evaluate(() => {
+  document.getElementById('adminToggle').click();
+  const before = [Oathbound.getState().units.find(u => u.id === 'zhangfei').x, Oathbound.getState().units.find(u => u.id === 'zhangfei').y];
+  document.querySelector('[data-admin-unit="zhangfei"]').click();
+  const r = document.getElementById('world').getBoundingClientRect();
+  const pt = { x: r.left + (2.5) / 18 * r.width, y: r.top + (2.5) / 10 * r.height };
+  return { before, pt };
+});
+await page.mouse.click(adminCancel.pt.x, adminCancel.pt.y);
+await wait(300);
+const moved = await page.evaluate(() => [Oathbound.getState().units.find(u => u.id === 'zhangfei').x, Oathbound.getState().units.find(u => u.id === 'zhangfei').y]);
+await page.evaluate(() => document.getElementById('adminCancel').click());
+await wait(400);
+const cancelled = await page.evaluate(() => [Oathbound.getState().units.find(u => u.id === 'zhangfei').x, Oathbound.getState().units.find(u => u.id === 'zhangfei').y]);
+ok('admin: cancel restores the layout from when the panel opened', (moved[0] !== adminCancel.before[0] || moved[1] !== adminCancel.before[1]) && cancelled[0] === adminCancel.before[0] && cancelled[1] === adminCancel.before[1], JSON.stringify({ before: adminCancel.before, moved, cancelled }));
+const adminKey = await page.evaluate(() => { document.body.focus(); return document.getElementById('adminModal').hidden; });
+ok('admin: closing returns to normal play', adminKey === true);
+
 // 8. viewport sweep (no horizontal overflow)
 for (const [w, h] of [[1440, 1000], [1280, 900], [1024, 768], [900, 900], [390, 844]]) {
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });

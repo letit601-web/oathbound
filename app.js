@@ -412,7 +412,7 @@
   const labelAt = (x, y) => `${String.fromCharCode(65 + x)} · ${String(y + 1).padStart(2, '0')}`;
 
   function saveGame() {
-    if (S.phase !== 'p' || S.busy || S.over) return;
+    if (S.phase !== 'p' || S.busy || S.over || isAdmin()) return;
     const record = chapterProgress(STAGE.id);
     record.save = { version: 8, chapter: STAGE.id, units: S.units, turn: S.turn, logs: S.logs, over: false };
     progress.current = STAGE.id;
@@ -677,7 +677,164 @@
     notify('소지한 아이템이 없습니다.');
   }
   // 이동이 끝난 유닛 바로 옆에 뜨는 행동 메뉴. 확대/축소와 드래그를 따라가며 크기는 일정하게 유지됩니다.
+
+  // ---------------------------------------------------------------- 관리자 모드(배치)
+  // A 키 또는 지도 위 '배치' 버튼으로 켭니다. 라이브 전장에서 아군·적군을 직접 옮겨 배치하고,
+  // '이 배치로 전투 시작'을 누르면 지금 상태(턴·HP·레벨) 그대로 전투를 이어갑니다.
+  const ADMIN_STORE = 'oathbound_admin_v1';
+  let ADMIN = null;
+  const isAdmin = () => !!ADMIN?.on;
+  const adminSnap = () => S.units.map(u => ({ id: u.id, x: u.x, y: u.y, hp: u.hp }));
+  const adminFind = id => getUnit(id);
+  const adminUnit = () => (ADMIN ? adminFind(ADMIN.unit) : null);
+  const adminBlocked = (x, y) => isClosedTile(x, y) || MAP[y]?.[x] === 'w';
+  // (x,y) 근처에서 비어 있고 놓을 수 있는 칸을 가까운 순서로.
+  function nearbyOpen(x, y) {
+    const out = [];
+    for (let r = 1; r <= Math.max(MW, MH); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (!inBounds(nx, ny) || adminBlocked(nx, ny) || at(nx, ny)) continue;
+      out.push([nx, ny]);
+    }
+    return out;
+  }
+
+  function openAdmin() {
+    if (S.busy || S.over) return notify('지금은 관리자 모드를 열 수 없습니다.');
+    ADMIN = { on: true, unit: S.selected || allyFighters()[0]?.id || getUnit(`${PARTY_IDS()[0]}`)?.id || S.units[0].id, snap: adminSnap(), pick: null };
+    S.mode = 'admin'; S.selected = null; S.reach = null; S.path = []; S.target = null; S.hover = null; S.threatFocus = null;
+    if (S.origin) S.origin = null;
+    document.body.classList.add('admin-on');
+    $('adminToggle').setAttribute('aria-pressed', 'true');
+    renderAdminList(); renderAdminPanel(); renderAll(); drawDeployLayer(); renderDeployMenu();
+    const panel = $('adminModal'); if (panel) { panel.hidden = false; panel.classList.remove('collapsed'); }
+    document.querySelector('.battlefield-column')?.classList.add('admin-room');
+    layoutWorld(); applyTransform();
+  }
+  function cancelAdmin() {
+    if (!ADMIN) return;
+    for (const snap of ADMIN.snap) { const u = getUnit(snap.id); if (!u) continue; u.x = snap.x; u.y = snap.y; u.hp = snap.hp; unitNodes.get(u.id)?.classList.remove('dead'); }
+    closeAdmin();
+  }
+  function closeAdmin() {
+    ADMIN = null; document.body.classList.remove('admin-on');
+    $('adminToggle')?.setAttribute('aria-pressed', 'false');
+    const panel = $('adminModal'); if (panel) panel.hidden = true;
+    document.querySelector('.battlefield-column')?.classList.remove('admin-room');
+    layoutWorld(); applyTransform();
+    S.mode = 'idle'; S.selected = null; S.reach = null; S.path = []; S.hover = null; S.target = null;
+    $('deployLayer').innerHTML = ''; $('actionMenu').hidden = true;
+    renderAll();
+  }
+  function applyAdmin() {
+    if (!ADMIN) return;
+    // 격파 상태로 남은 유닛은 전투불능으로 유지합니다.
+    for (const u of S.units) {
+      const dead = u.hp <= 0 || unitNodes.get(u.id)?.classList.contains('dead');
+      u.hp = dead ? 0 : Math.max(1, u.hp);
+      if (u.hp <= 0) unitNodes.get(u.id)?.classList.add('dead');
+    }
+    safeWrite(ADMIN_STORE, { used: true });
+    const count = S.units.length;
+    closeAdmin();
+    notify(`관리자 배치 적용 — ${count}명을 새 위치에 세웠습니다.`);
+    saveGame();
+  }
+  // 직전에 옮긴 유닛을 원래 자리로 되돌린다.
+  let adminUndo = null;
+  function adminRevert() {
+    if (!ADMIN || !adminUndo) return notify('되돌릴 배치가 없습니다.');
+    const u = adminFind(adminUndo.id); if (u) { u.x = adminUndo.x; u.y = adminUndo.y; }
+    adminUndo = null; renderAll(); drawDeployLayer(); renderAdminPanel(); notify('직전 배치를 되돌렸습니다.');
+  }
+  function adminSelectUnit(id) {
+    if (!ADMIN) return;
+    ADMIN.unit = id; ADMIN.pick = null;
+    const u = adminFind(id);
+    if (u) S.focused = id;
+    renderAdminList(); renderAdminPanel(); renderAll(); drawDeployLayer(); renderDeployMenu();
+  }
+  // 지도에서 칸을 클릭했을 때: 유닛이 있으면 그 유닛을 선택/교환, 빈 칸이면 이동.
+  function adminPlaceAt(x, y) {
+    if (!ADMIN) return;
+    const u = adminUnit(); if (!u) return;
+    if (!inBounds(x, y)) return;
+    if (adminBlocked(x, y)) return notify(`${terrainAt(x, y).name}에는 배치할 수 없습니다.`);
+    const occupant = at(x, y);
+    if (occupant && occupant.id !== u.id) {
+      if (ADMIN.pick) {
+        // 두 번째 클릭: 서로 자리를 맞바꿉니다.
+        const first = adminFind(ADMIN.pick); ADMIN.pick = null;
+        if (first) { const ox = first.x, oy = first.y; first.x = occupant.x; first.y = occupant.y; occupant.x = ox; occupant.y = oy; notify(`${first.name} ↔ ${occupant.name} 자리를 맞바꿨습니다.`); }
+      } else { ADMIN.unit = occupant.id; S.focused = occupant.id; notify(`${occupant.name} 선택${occupant.team === 'e' ? ' (적군)' : ''}. 빈 칸을 눌러 옮기세요.`); }
+      renderAdminList(); renderAdminPanel(); renderAll(); drawDeployLayer(); renderDeployMenu(); return;
+    }
+    if (occupant && occupant.id === u.id) { ADMIN.pick = u.id; renderDeployMenu(); return; }
+    adminUndo = { id: u.id, x: u.x, y: u.y };
+    u.x = x; u.y = y; S.origin = null;
+    renderAll(); drawDeployLayer(); renderDeployMenu();
+  }
+  // 선택한 유닛에게 붙는 관리자 전용 메뉴(대기/공격/HP/격파)
+  function renderDeployMenu() {
+    // 관리자 모드에서는 지도 위 팝업 대신 오른쪽 배치 패널의 버튼을 씁니다.
+    $('actionMenu').hidden = true;
+    if (!ADMIN) return;
+    const menu = $('actionMenu'), u = adminUnit();
+    if (!u) return;
+    menu.classList.add('admin-pop');
+    const foe = u.team === 'p' ? enemies()[0] : allyFighters()[0] || allies()[0];
+    return;
+  }
+  function adminStrike() {
+    const u = adminUnit(); if (!u) return;
+    const foes = u.team === 'p' ? enemies() : (allyFighters().length ? allyFighters() : allies());
+    const target = foes.sort((a, b) => dist(u, a) - dist(u, b))[0];
+    if (!target) return notify('공격할 상대가 없습니다.');
+    if (dist(u, target) > 1) return notify(`${target.name}까지 거리가 ${dist(u, target)}칸입니다. 인접한 칸으로 옮긴 뒤 다시 시도하세요.`);
+    const stats = stat(u, target);
+    target.hp = Math.max(0, target.hp - stats.damage);
+    floatEffect(target, String(stats.damage), '');
+    if (target.hp <= 0) unitNodes.get(target.id)?.classList.add('dead'); else unitNodes.get(target.id)?.classList.remove('dead');
+    notify(`${u.name} → ${target.name} ${stats.damage} 피해${target.hp <= 0 ? ' · 격파!' : ''}.`);
+    renderAll(); drawDeployLayer(); renderAdminPanel();
+    if (checkEnd()) closeAdmin();
+  }
+  function renderAdminList() {
+    if (!ADMIN) return;
+    const rows = (list, team) => list.map(u => {
+      const dead = u.hp <= 0;
+      return `<button type="button" class="admin-row${ADMIN.unit === u.id ? ' active' : ''}${dead ? ' dead' : ''}" data-admin-unit="${u.id}">
+        <img src="${tokenArt(u)}" ${fallbackArt(u)} alt="">
+        <span class="admin-row-copy"><span class="admin-row-name">${u.name}${u.npc ? '<em>동맹</em>' : u.boss ? '<em class="boss">두목</em>' : ''}</span>
+        <span class="admin-row-sub">Lv.${u.level} · ${u.hp}/${u.max}${dead ? ' · 격파' : ''}</span></span>
+        <span class="admin-row-pos">${String.fromCharCode(65 + u.x)}${String(u.y + 1).padStart(2, '0')}</span></button>`;
+    }).join('');
+    const alliesList = S.units.filter(u => u.team === 'p' && !u.npc), supports = S.units.filter(u => u.team === 'p' && u.npc), foes = S.units.filter(u => u.team === 'e');
+    $('adminAllies').innerHTML = rows(alliesList, 'p') + (supports.length ? `<div class="admin-group-label">동맹군 · 자동</div>${rows(supports, 'p')}` : '');
+    $('adminEnemies').innerHTML = rows(foes, 'e');
+    $('adminAllyCount').textContent = `${alliesList.length + supports.length}명`;
+    $('adminEnemyCount').textContent = `${foes.length}명`;
+    for (const btn of document.querySelectorAll('[data-admin-unit]')) btn.onclick = () => adminSelectUnit(btn.dataset.adminUnit);
+  }
+  function renderAdminPanel() {
+    const u = adminUnit(), name = $('adminSelName'), grid = $('adminStats');
+    if (!name || !grid) return;
+    if (!u) { name.textContent = '—'; grid.innerHTML = ''; return; }
+    name.textContent = `${u.name} · ${u.en}`;
+    const t = terrainAt(u.x, u.y);
+    grid.innerHTML = `
+      <span>HP <i>${u.hp} / ${u.max}</i></span><span>공격 <i>${u.atk}</i></span><span>방어 <i>${u.def}</i></span>
+      <span>속도 <i>${u.spd}</i></span><span>이동 <i>${u.mv}</i></span><span>사거리 <i>${u.range[0]}–${u.range[1]}</i></span>
+      <span>위치 <i>${String.fromCharCode(65 + u.x)} · ${String(u.y + 1).padStart(2, '0')}</i></span><span>지형 <i>${t.name}</i></span>`;
+  }
+  function drawDeployLayer() {
+    const pick = ADMIN?.unit || null;
+    for (const [id, node] of unitNodes) node.classList.toggle('admin-selected', !!pick && id === pick);
+    document.body.classList.toggle('admin-on', isAdmin());
+  }
+
   function renderActionMenu() {
+    if (isAdmin()) { renderDeployMenu(); return; }
     const menu = $('actionMenu'), u = selected();
     const show = !!u && S.mode === 'action' && !S.busy && S.phase === 'p' && !S.over;
     if (!show) { menu.hidden = true; return; }
@@ -760,6 +917,11 @@
   }
   function drawOverlay() {
     ctx.clearRect(0, 0, W, H);
+    if (isAdmin()) {   // 배치 모드: 격자·호버만
+      if (S.grid) { ctx.strokeStyle = '#e5e3bb28'; ctx.lineWidth = .4; for (let x = 0; x <= MW; x++) { ctx.beginPath(); ctx.moveTo(x * CW, 0); ctx.lineTo(x * CW, H); ctx.stroke(); } for (let y = 0; y <= MH; y++) { ctx.beginPath(); ctx.moveTo(0, y * CW); ctx.lineTo(W, y * CW); ctx.stroke(); } }
+      if (S.hover) { const [hx, hy] = S.hover; drawCell(hx, hy, '#ffe9bd22', '#ffe9bdaa', .8); }
+      return;
+    }
     if (S.grid) {
       ctx.strokeStyle = '#e5e3bb28'; ctx.lineWidth = .4;
       for (let x = 0; x <= MW; x++) { ctx.beginPath(); ctx.moveTo(x * CW, 0); ctx.lineTo(x * CW, H); ctx.stroke(); }
@@ -808,6 +970,7 @@
     S.origin = null;
   }
   function selectUnit(id, announce = false) {
+    if (isAdmin()) { adminSelectUnit(id); return; }
     const u = getUnit(id); if (!u || S.busy) return;
     // 동맹군: 이동은 직접 지시할 수 있고, 공격은 아군 페이즈가 끝날 때 자동으로 한다.
     if (u.npc) {
@@ -875,7 +1038,7 @@
     if (window.innerWidth <= 760) $('mapStage').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
   function cancelAction() {
-    if (S.busy || S.phase !== 'p' || S.over) return;
+    if (isAdmin() || S.busy || S.phase !== 'p' || S.over) return;
     if (['forecast', 'attack', 'heal', 'joint'].includes(S.mode)) { S.mode = 'action'; S.target = null; S.focused = S.selected; renderAll(); return; }
     if (S.mode === 'action' && selected()) { const id = S.selected; undoMovement(); S.mode = 'idle'; selectUnit(id); notify('이동을 취소했습니다.'); return; }
     undoMovement(); S.selected = null; S.mode = 'idle'; S.reach = null; S.path = []; S.target = null; S.threatFocus = null; renderAll();
@@ -1074,7 +1237,7 @@
     }
   }
   async function endTurn() {
-    if (S.busy || S.phase !== 'p' || S.over) return;
+    if (S.busy || S.phase !== 'p' || S.over || isAdmin()) return;
     if (S.origin && selected()) { selected().done = true; S.origin = null; }
     S.busy = true; S.phase = 'e'; S.mode = 'idle'; S.selected = null; S.target = null; S.reach = null; S.path = []; S.hover = null; S.threatFocus = null;
     log('적군의 페이즈가 시작됩니다.'); renderAll();
@@ -1158,7 +1321,8 @@
     if (name === 'chapter') { closeModal(); renderChapterSelect(); openChapterDialog(); return; }
     if (name === 'guide') {
       const rows = STAGE.guide.map(([ic, h, p2]) => `<div class="guide-card">${icon(ic)}<h3>${h}</h3><p>${p2}</p></div>`).join('');
-      showModal(STAGE.title + ' · 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">${STAGE.brief}</p><div class="guide-grid">${rows}</div>${STAGE.tips.map(t => `<p class="modal-note">${t}</p>`).join('')}`);
+      const adminTip = `<div class="guide-card admin-guide">${icon('settings')}<h3>관리자 모드 · A</h3><p>상단 <strong>배치</strong> 버튼이나 <kbd>A</kbd> 키로 아군·적군을 원하는 칸에 직접 놓고, 그 상태로 전투를 시작할 수 있습니다.</p></div>`;
+      showModal(STAGE.title + ' · 전술', 'TACTICAL FIELD GUIDE', `<p class="modal-intro">${STAGE.brief}</p><div class="guide-grid">${rows}${adminTip}</div>${STAGE.tips.map(t => `<p class="modal-note">${t}</p>`).join('')}`);
     } else if (name === 'formation') {
       const support = S.units.filter(u => u.team === 'p' && u.npc);
       const autoLine = support.length ? `<b>${support.map(u => u.name).join('·')}(기병)은 자동 지원</b>으로 매 턴 가장 약한 적을 향해 돌격합니다.` : '이번 챕터는 자동 지원 없이 세 형제가 직접 싸웁니다.';
@@ -1197,6 +1361,7 @@
   function setChapter(id) {
     const stage = chapterById(id);
     if (!stage) return;
+    if (ADMIN) closeAdmin();
     STAGE = stage; MAP = stage.map; TERRAIN_AT = CHAPTER_TERRAIN(stage);
     applyStageSize(stage);
     layoutWorld();
@@ -1248,6 +1413,7 @@
     $('mapLocation').innerHTML = `${icon('compass')}<strong>${STAGE.location[0]}</strong><span>/</span><span>${STAGE.location[1]}</span>`;
     $('mapSize').textContent = `${MW} × ${MH}`;
     renderObjective();
+    drawDeployLayer(); if (isAdmin()) renderDeployMenu();
     // 지형 범례: 이 전장에 실제로 등장하는 지형만
     const used = new Set(STAGE.map.join('').split(''));
     const legendClass = { '.': 'plains', f: 'forest', w: 'moat', c: 'camp', g: 'gate', '#': 'woods' };
@@ -1309,6 +1475,13 @@
 
   $('world').addEventListener('click', event => {
     if (event.target.closest('#actionMenu')) return;
+    // 관리자 모드: 칸 클릭 = 선택한 유닛 이동/유닛 선택
+    if (isAdmin()) {
+      if (performance.now() < suppressClickUntil) return;
+      const node = event.target.closest('[data-unit]'), point = node ? (()=>{const u=getUnit(node.dataset.unit);return [u.x,u.y]})() : cellFromEvent(event);
+      const [ax, ay] = point; if (!inBounds(ax, ay)) return;
+      adminPlaceAt(ax, ay); return;
+    }
     if (performance.now() < suppressClickUntil || S.busy || S.phase !== 'p' || S.over) return;
     const node = event.target.closest('[data-unit]'), point = node ? (()=>{const u=getUnit(node.dataset.unit);return [u.x,u.y]})() : cellFromEvent(event);
     const [x,y] = point; if (!inBounds(x,y)) return;
@@ -1340,16 +1513,28 @@
   $('world').addEventListener('mousemove', event => {
     if (panDrag?.active) return;
     const [x,y]=cellFromEvent(event); if (!inBounds(x,y)) return;
+    if (isAdmin()) { S.hover = [x, y]; drawOverlay(); inspectTerrain(x, y); return; }
     if (S.hover && S.hover[0]===x && S.hover[1]===y) return;
     S.hover=[x,y];inspectTerrain(x,y);S.path=[];updatePreview(x,y);
     if (S.mode==='move' && S.reach?.costs.has(keyOf(x,y)) && (!at(x,y)||at(x,y).id===S.selected)) S.path=pathTo(S.reach,x,y);
     drawOverlay();
   });
   $('mapStage').addEventListener('mouseleave',()=>{ S.hover=null;S.path=[];S.previewId=null;renderPreview();drawOverlay(); });
-  $('mapStage').addEventListener('contextmenu',event=>{event.preventDefault();cancelAction();});
-  $('partyRoster').addEventListener('click',event=>{const card=event.target.closest('[data-ally]');if(card)selectUnit(card.dataset.ally,true);});
+  $('mapStage').addEventListener('contextmenu',event=>{event.preventDefault(); if(isAdmin()){adminRevert();return;} cancelAction();});
+  $('partyRoster').addEventListener('click',event=>{const card=event.target.closest('[data-ally]');if(!card)return;if(isAdmin()){adminSelectUnit(card.dataset.ally);return;}selectUnit(card.dataset.ally,true);});
   $('endTurn').onclick=endTurn;
-  $('actionMenu').addEventListener('click',event=>{event.stopPropagation();const b=event.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(a==='attack')menuAttack();else if(a==='joint')enterJoint();else if(a==='skill')menuSkill();else if(a==='item')menuItem();else if(a==='wait')finishAction();else if(a==='cancel')cancelAction();});
+  $('actionMenu').addEventListener('click',event=>{event.stopPropagation();
+    if(isAdmin()){
+      const ab=event.target.closest('[data-admin]'); if(!ab) return;
+      const u=adminUnit(); if(!u) return;
+      const act=ab.dataset.admin;
+      if(act==='hold'){ u.done=!u.done; renderAll(); renderDeployMenu(); renderAdminList(); return; }
+      if(act==='heal'){ u.hp=u.max; unitNodes.get(u.id)?.classList.remove('dead'); renderAll(); drawDeployLayer(); renderAdminList(); renderAdminPanel(); return; }
+      if(act==='kill'){ u.hp = u.hp>0 ? 0 : u.max; unitNodes.get(u.id)?.classList.toggle('dead', u.hp<=0); renderAll(); drawDeployLayer(); renderAdminList(); renderAdminPanel(); return; }
+      if(act==='strike'){ adminStrike(); return; }
+      return;
+    }
+    const b=event.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(a==='attack')menuAttack();else if(a==='joint')enterJoint();else if(a==='skill')menuSkill();else if(a==='item')menuItem();else if(a==='wait')finishAction();else if(a==='cancel')cancelAction();});
   $('gridToggle').onclick=toggleGrid; $('threatToggle').onclick=toggleThreat;
   $('zoomIn').onclick=()=>zoomBy(.1); $('zoomOut').onclick=()=>zoomBy(-.1); $('zoomReset').onclick=resetMap;
   // 넓은 전장: 지도 위에서 휠을 굴리면 커서 지점 기준으로 확대/축소(페이지 스크롤은 막는다).
@@ -1371,6 +1556,29 @@
   battleNav?.addEventListener('dblclick',()=>openChapterDialog());
   $('restartChapter')?.addEventListener('click',()=>restartConfirm());
   $('chapterDialogClose')?.addEventListener('click',closeChapterDialog);
+  // 관리자 모드(배치)
+  $('adminToggle')?.addEventListener('click', event => { event.stopPropagation(); isAdmin() ? closeAdmin() : openAdmin(); });
+  $('adminClose')?.addEventListener('click', closeAdmin);
+  $('adminCancel')?.addEventListener('click', cancelAdmin);
+  $('adminApply')?.addEventListener('click', applyAdmin);
+  $('adminCollapse')?.addEventListener('click', () => { $('adminModal').classList.toggle('collapsed'); });
+  $('adminHold')?.addEventListener('click', () => { const u=adminUnit(); if(!u) return; u.done=!u.done; renderAll(); renderAdminList(); });
+  $('adminHeal')?.addEventListener('click', () => { const u=adminUnit(); if(!u) return; u.hp=u.max; unitNodes.get(u.id)?.classList.remove('dead'); renderAll(); drawDeployLayer(); renderAdminList(); });
+  $('adminAttack')?.addEventListener('click', adminStrike);
+  $('adminKill')?.addEventListener('click', () => { const u=adminUnit(); if(!u) return; u.hp = u.hp>0 ? 0 : u.max; unitNodes.get(u.id)?.classList.toggle('dead', u.hp<=0); renderAll(); drawDeployLayer(); renderAdminList(); renderAdminPanel(); });
+  $('adminAuto')?.addEventListener('click', () => {
+    if (!ADMIN) return;
+    for (const [id, x, y] of STAGE.units) { const u = getUnit(id); if (!u) continue; u.x = x; u.y = y; u.hp = u.max; u.done = false; unitNodes.get(id)?.classList.remove('dead'); }
+    notify('기본 배치로 되돌렸습니다.');
+    renderAll(); drawDeployLayer(); renderAdminList(); renderAdminPanel();
+  });
+  $('adminClear')?.addEventListener('click', () => {
+    if (!ADMIN) return;
+    const foes = enemies().sort((a, b) => (b.boss ? 1 : 0) - (a.boss ? 1 : 0));
+    foes.forEach((u, i) => { let x = 1 + (i % (MW - 2)), y = 1 + Math.floor(i / (MW - 2)); if (adminBlocked(x, y) || at(x, y)?.id !== u.id) { for (const [cx, cy] of nearbyOpen(x, y)) { if (!at(cx, cy)) { x = cx; y = cy; break; } } } u.x = x; u.y = y; });
+    notify('적군을 지도 가장자리로 치웠습니다. 원하는 곳에 다시 놓으세요.');
+    renderAll(); drawDeployLayer(); renderAdminList();
+  });
   $('sideChapter')?.addEventListener('click',()=>openChapterDialog());
   $('breadcrumbChapter')?.addEventListener('click',()=>openChapterDialog());
   $('chapterInline')?.addEventListener('click',()=>openChapterDialog());
@@ -1416,6 +1624,12 @@
   });
   document.addEventListener('keydown',event=>{
     if($('appModal').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+    if(event.key.toLowerCase()==='a'){isAdmin()?closeAdmin():openAdmin();return;}
+    if(isAdmin()){
+      if(event.key==='Escape'){closeAdmin();return;}
+      if(/^[1-9]$/.test(event.key)){ const id=PARTY_IDS()[Number(event.key)-1]; if(id) adminSelectUnit(id); }
+      return;
+    }
     if(event.key==='Escape'){event.preventDefault();cancelAction();return;}
     if(event.code==='Space'){event.preventDefault();endTurn();return;}
     if(event.key.toLowerCase()==='g'){toggleGrid();return;}
@@ -1440,13 +1654,30 @@
   // 지도는 무대(.map-stage) 안에 비율을 유지한 채 '맞춤'으로 배치하고, 확대는 transform으로만 한다.
   function layoutWorld() {
     const stage = $('mapStage'); if (!stage) return;
-    const sw = stage.clientWidth, sh = stage.clientHeight;
+    let sw = stage.clientWidth; const sh = stage.clientHeight;
     if (!sw || !sh) return;
+    // 배치 패널이 떠 있으면 패널 왼쪽까지만 지도가 쓰이도록 폭을 줄인다.
+    const panel = $('adminModal');
+    const panelOpen = isAdmin() && panel && !panel.hidden && !panel.classList.contains('collapsed') && window.innerWidth > 1000;
+    let offsetLeft = 0;
+    if (panelOpen) {
+      const sr = stage.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+      const avail = Math.max(240, pr.left - sr.left - 16);
+      if (avail < sw) sw = avail;
+      offsetLeft = 16;
+    }
     const s = Math.min(sw / MW, sh / MH);
     const w = Math.round(MW * s), h = Math.round(MH * s);
+    // 배치 패널이 지도 위를 덮지 않도록, 패널이 열려 있으면 지도를 왼쪽으로 붙인다.
+    const room = document.querySelector('.battlefield-column')?.classList.contains('admin-room');
     const world = $('world');
-    world.style.width = `${w}px`; world.style.height = `${h}px`;
-    world.style.left = `${Math.round((sw - w) / 2)}px`; world.style.top = `${Math.round((sh - h) / 2)}px`;
+    const fullW = stage.clientWidth;
+    const left = panelOpen ? offsetLeft : Math.round((fullW - w) / 2);
+    const top = Math.round((sh - h) / 2);
+    const clip = $('worldClip');
+    if (clip) { clip.style.width = `${w}px`; clip.style.height = `${h}px`; clip.style.left = `${left}px`; clip.style.top = `${top}px`; }
+    world.style.width = '100%'; world.style.height = '100%';
+    world.style.left = '0'; world.style.top = '0';
     document.documentElement.style.setProperty('--cw', `${(w / MW).toFixed(2)}px`);
   }
   window.addEventListener('resize', () => { layoutWorld(); applyTransform(); });
