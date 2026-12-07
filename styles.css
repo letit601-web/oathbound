@@ -213,3 +213,34 @@
   .unit-stat>b{font-size:17px}
   .unit-stats{padding:6px 9px 5px}
 }
+
+/* ---------- 겹친 유닛 클릭 개선 ---------- */
+/* 클릭 판정: 정확히 '한 칸' 크기(버튼). 그림은 칸 위로 솟게 그려 이웃 칸 클릭을 가로채지 않는다. */
+.unit-token{width:var(--token-size);height:var(--token-size);transform:translate(-50%,-50%);
+  border:0;background:none;border-radius:0;box-shadow:none;overflow:visible}
+.unit-token .token-image{position:absolute;left:50%;bottom:14%;width:104%;height:132%;
+  transform:translateX(-50%);background:none;border-radius:0;overflow:visible;pointer-events:none}
+.unit-token .token-image img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;
+  image-rendering:pixelated;filter:drop-shadow(0 1px 1px #0a1410bb);pointer-events:none}
+.unit-token .selection-arrow{top:-10px;pointer-events:none}
+.unit-token .token-hp{left:26%;right:26%;bottom:3%;height:2px;pointer-events:none;background:#0d1712;opacity:.9;border:0;box-shadow:none}
+.unit-token .token-hp>span{background:#7fb372}
+.enemy .token-hp>span{background:#c07a5e}
+.unit-token .token-role{right:-6px;bottom:-2px;pointer-events:none;width:18px;height:18px}
+.unit-token .token-role .icon{width:11px;height:11px}
+.unit-token .boss-crown{pointer-events:none;top:-14px}
+/* 상태 표시 */
+.unit-token.selected{filter:drop-shadow(0 0 3px #ffe7a8) drop-shadow(0 0 8px #f3d88a88)}
+.unit-token.targetable{filter:drop-shadow(0 0 4px #ff9d7d) drop-shadow(0 0 10px #c64b3099)}
+.unit-token.healable{filter:drop-shadow(0 0 5px #a6e6a6)}
+.unit-token.acted{filter:grayscale(.85) brightness(.72)}
+.unit-token.hit{animation:token-hit .35s}
+/* 작은 화면은 토큰을 줄여 겹침을 더 줄인다 */
+@media(max-width:1450px){.unit-token{--token-size:44px}}
+@media(max-width:1250px){.unit-token{--token-size:38px}}
+@media(max-width:1000px){.unit-token{--token-size:34px}}
+@media(max-width:760px){.unit-token{--token-size:26px}.unit-token .token-role{width:15px;height:15px;right:-5px}.unit-token .token-role .icon{width:9px;height:9px}}
+/* 지형 범례가 지도 위 유닛을 가리지 않도록 유닛보다 아래 레이어로 */
+.terrain-legend{z-index:3}
+.north-compass{z-index:3}
+@media(max-width:760px){.terrain-legend{display:none}.north-compass{display:none}}
