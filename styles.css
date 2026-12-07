@@ -111,3 +111,41 @@
 
 /* 아군 지원 배지 */
 .party-support{font-style:normal;font-size:9px;letter-spacing:.4px;color:#cdbd8b;margin-left:6px;opacity:.85}
+
+/* ---------- 스프라이트 아트(Medieval RTS) ---------- */
+/* 지도 위 토큰: 픽셀 유닛이 잘 보이도록 배경 없이 세워 둔다. */
+.token-image{background:radial-gradient(circle at 50% 78%,#2a3a2a66,transparent 62%)}
+.token-image img{image-rendering:pixelated;object-position:50% 0}
+.party-card .party-avatar>img,.party-card .party-avatar{image-rendering:pixelated}
+.codex-card img{image-rendering:pixelated;object-fit:contain;background:linear-gradient(160deg,#1b2422,#111816)}
+.unit-card-art{background:radial-gradient(ellipse at 84% 26%,#4c5c4030,transparent 66%),linear-gradient(115deg,#1b2724,#2b372e)}
+.unit-card-art.enemy{background:radial-gradient(ellipse at 84% 26%,#5c42302e,transparent 66%),linear-gradient(115deg,#28211c,#3a2c22)}
+.unit-card-art>img{image-rendering:pixelated;object-fit:contain;filter:drop-shadow(-4px 3px 6px #0c1410aa)}
+/* 카드 오른쪽에 은은한 금빛 테두리 장식 */
+.unit-card-art:after{border-color:#e2d3a133}
+/* 전장 배경 위에 얹히는 지도 프레임의 종이 질감 */
+.map-stage{box-shadow:inset 0 0 60px #0a1410aa}
+/* 로스터 아바타: 스프라이트를 하단 정렬로 크게 */
+.party-card .party-avatar>img{object-position:50% 100%}
+/* 지도 토큰: 투명 스프라이트를 크게, 발 위치를 칸 중앙에 맞춘다. */
+.token-image{background:none;overflow:visible}
+.token-image img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 2px 2px #0d1a12cc)}
+/* 지도 토큰을 카드가 아닌 '스프라이트'로: 배경/테두리/고리 제거, 발밑 그림자만 유지 */
+.unit-token{background:none;border:0;box-shadow:none;border-radius:0;overflow:visible;height:calc(var(--token-size)*1.45);
+  filter:drop-shadow(0 3px 3px #0c1812aa)}
+.unit-token:after{display:none}
+.unit-token:before{left:18%;right:18%;height:7px;bottom:-2px;background:#0d1c14;opacity:.45;filter:blur(2.5px);z-index:-1}
+.unit-token:hover{box-shadow:none;filter:drop-shadow(0 0 4px #f3d88a) drop-shadow(0 3px 3px #0c1812aa)}
+.unit-token.selected{box-shadow:none;filter:drop-shadow(0 0 3px #ffe7a8) drop-shadow(0 0 9px #f3d88a99)}
+.unit-token.enemy{background:none;box-shadow:none}
+.unit-token.acted{filter:grayscale(.85) brightness(.72)}
+.unit-token.targetable{box-shadow:none;filter:drop-shadow(0 0 4px #ff9d7d) drop-shadow(0 0 10px #c64b3099)}
+.unit-token.healable{box-shadow:none;filter:drop-shadow(0 0 5px #a6e6a6)}
+/* 발 기준 정렬: 스프라이트 아래쪽이 칸 중앙에 오도록 */
+.unit-token{transform:translate(-50%,-78%)}
+.token-image img{width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+/* 토큰 체력바는 스프라이트 폭에 맞춘다 */
+.token-hp{left:14%;right:14%;bottom:0;height:4px;border-radius:2px;box-shadow:0 1px 2px #0007}
+/* 로스터 썸네일: 카드가 아니라 토큰 스프라이트를 발 기준으로 */
+.party-card .party-avatar{background:radial-gradient(ellipse at 50% 100%,#0f1a1488,transparent 70%);border:0;display:flex;align-items:flex-end;justify-content:center}
+.party-card .party-avatar>img{position:static;width:100%;height:100%;object-fit:contain;object-position:50% 100%;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #0a1410aa)}

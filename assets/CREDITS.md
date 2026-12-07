@@ -1,7 +1,31 @@
-# OATHBOUND — Chapter 01 asset credits
+# OATHBOUND — Chapter 02 asset credits
 
-This prototype uses real assets downloaded from the user's selected GitHub collection. Character cards (Liu Bei, Guan Yu, Zhang Fei, Lu Zhi, Gongsun Zan, Zhang Jiao, Zhang Bao, Zhang Liang, Yellow Turban elite) were drawn as original SVG busts for this game by `create_assets.py` and are not taken from any external game.
-https://github.com/mizael107/2d-assets
+All art in this prototype comes from the user's selected GitHub collection (`https://github.com/mizael107/2d-assets`) or was generated for this game. Character cards and map tokens are built from Kenney's **Medieval RTS** unit sprites; the SVG busts from `create_assets.py` remain only as offline fallbacks when a PNG fails to load.
+
+## Medieval RTS — Kenney
+- Collection folder: https://github.com/mizael107/2d-assets/tree/main/fantasy/medieval-rts
+- Original creator page: https://kenney.nl/assets/medieval-rts
+- Files kept in `medieval/`: tiled sheet (`medieval_tilesheet.png`), sprite sheet + xml (`medievalRTS_spritesheet.png`), unit crops (`medieval/units/*.png`), environment props (`medieval/environment/*.png`), camp structures (`medieval/structures/*.png`)
+- License: CC0 1.0 (`medieval/LICENSE-Kenney-Medieval-RTS.txt`)
+- Used for: unit sprites (Liu Bei, Guan Yu, Zhang Fei, Lu Zhi, Gongsun Zan, Zhang Jiao, Zhang Bao, Zhang Liang, Yellow Turban elite), forest pines, rocks, reeds/shrubs, barracks and command post inside the castle.
+- Modifications: unit sprites were cropped to their alpha bounds and scaled 5–6× (NEAREST) into card art (`assets/units/*.png`) and map tokens (`assets/units/token_*.png`); props were resized and composed into `plains-map.png` by `upgrade_assets.py`.
+
+## Tiny Town — Kenney
+- Collection folder: https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town
+- Original creator page: https://kenney.nl/assets/tiny-town
+- Repo copy: `tiles/tiny-town.png` (see `tiles/SOURCE-Tiny-Town.md`)
+- License: CC0 1.0 (`tiles/LICENSE-Tiny-Town.txt`)
+- Used for: castle-yard flagstone and gate tiles (`assets/medieval/tile_stone.png`, `tile_gate.png`, `tile_gate_arch.png`) composed at 4× into the 64 px map grid.
+- Modifications: 16×16 tiles upscaled with NEAREST and muted in colour.
+
+## Camp props — OpenGameArt (CC0)
+- Tent / Caravan / Wooden barrel, used for the Yellow Turban camp inside the castle (`assets/props/`).
+- Repository folders: `fantasy/oga-tent`, `fantasy/oga-tent-green`, `fantasy/oga-caravan`, `fantasy/oga-wooden-barrel`
+
+## Generated art
+`upgrade_assets.py` also paints the meadow, dirt trail, moat ripples, wall crenellations, gate arch, banners, campfire and light blooms procedurally. The SVG busts in `assets/portraits/` were drawn for this project by `create_assets.py` and are only used as `<img onerror>` fallbacks now.
+
+CC0 reference: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## Tiny Town — Kenney
 - Collection folder: https://github.com/mizael107/2d-assets/tree/main/fantasy/tiny-town
