@@ -538,3 +538,5 @@ body.admin-on .unit-token.admin-selected .token-image img{filter:drop-shadow(0 0
   .mission-condition .side-objective>span{font-size:7px;white-space:nowrap}
   .ai-tag{font-size:7px;padding:1px 4px;margin-left:4px}
 }
+/* 여울 범례 아이콘 — 해자와 구분되는 얕은 물 */
+.legend-ford{background:linear-gradient(135deg,#6f9a91,#a9c4b2)}
