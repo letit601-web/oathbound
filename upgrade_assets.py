@@ -96,102 +96,166 @@ for _ in range(300):
     paint.ellipse((px - 2, py - 1.5, px + 2, py + 1.5), fill=c)
 
 if CHAPTER == 'ch1':
-    # 제1장 평야: 중앙 갈대밭을 가로지르는 흙길 + 동쪽 거병 본진 앞 다진 마당
+    # 제1장 탁군 평야: 마른 길이 사방에서 모여든다(지형의 '.' 를 따라 그린다).
+    #   서쪽 의병 진지 → 협로 → 남쪽 여울 → 동쪽 본진 / 북쪽 여울 → 북동 군량 주머니
+    ROADS = [
+        [(2.6, 8.1), (4.2, 7.4), (5.4, 6.7), (6.4, 6.2), (7.6, 6.15), (8.5, 6.35), (8.95, 6.5), (9.6, 6.6), (11.2, 6.7), (12.6, 6.9), (13.4, 6.5)],
+        [(8.0, 6.2), (8.35, 5.0), (8.4, 3.6), (8.6, 2.9), (9.1, 2.55), (9.9, 2.75), (11.4, 2.9), (12.6, 2.55), (13.4, 1.9), (14.4, 1.55), (15.3, 1.6), (16.2, 1.6)],
+        [(2.6, 8.1), (2.2, 6.6), (2.3, 4.6), (2.6, 3.2)],
+    ]
     rd = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
     rdd = ImageDraw.Draw(rd)
-    trail2 = [(9.2, 7.6), (8.4, 6.7), (7.6, 5.6), (7.4, 4.4), (8.2, 3.2), (9.4, 2.5), (10.6, 2.2)]
-    for k in range(len(trail2) - 1):
-        x0, y0 = trail2[k]
-        x1, y1 = trail2[k + 1]
-        for st in range(26):
-            f2 = st / 26
-            px2 = (x0 + (x1 - x0) * f2) * CELL_PX + random.uniform(-6, 6)
-            py2 = (y0 + (y1 - y0) * f2) * CELL_PX + random.uniform(-5, 5)
-            rdd.ellipse((px2 - random.uniform(24, 30), py2 - random.uniform(16, 21),
-                         px2 + random.uniform(24, 30), py2 + random.uniform(16, 21)), fill=(*DIRT, 232))
-    rdd.ellipse((9.4 * CELL_PX, 1.4 * CELL_PX, 15.6 * CELL_PX, 6.2 * CELL_PX), fill=(*DIRT, 236))
-    rd = rd.filter(ImageFilter.GaussianBlur(1.5))
+    for trail in ROADS:
+        for k in range(len(trail) - 1):
+            x0, y0 = trail[k]
+            x1, y1 = trail[k + 1]
+            for st in range(26):
+                f2 = st / 26
+                px2 = (x0 + (x1 - x0) * f2) * CELL_PX + random.uniform(-6, 6)
+                py2 = (y0 + (y1 - y0) * f2) * CELL_PX + random.uniform(-5, 5)
+                rdd.ellipse((px2 - random.uniform(22, 28), py2 - random.uniform(14, 19),
+                             px2 + random.uniform(22, 28), py2 + random.uniform(14, 19)), fill=(*DIRT, 226))
+    # 본진 앞 다진 마당(동남쪽 'ccc' 타일 주변만)
+    rdd.ellipse((12.0 * CELL_PX, 6.3 * CELL_PX, 16.6 * CELL_PX, 9.2 * CELL_PX), fill=(*DIRT, 232))
+    rd = rd.filter(ImageFilter.GaussianBlur(1.6))
     canvas.alpha_composite(rd)
     paint = ImageDraw.Draw(canvas)
-    for _ in range(260):
-        t2 = random.randrange(len(trail2) - 1)
-        f2 = random.random()
-        x0, y0 = trail2[t2]
-        x1, y1 = trail2[t2 + 1]
-        px2 = (x0 + (x1 - x0) * f2) * CELL_PX + random.uniform(-22, 22)
-        py2 = (y0 + (y1 - y0) * f2) * CELL_PX + random.uniform(-16, 16)
-        paint.ellipse((px2 - 2, py2 - 1.5, px2 + 2, py2 + 1.5), fill=random.choice([(202, 186, 146), (152, 132, 96), (216, 204, 168)]))
+    # 길 위의 자갈·모래
+    for trail in ROADS:
+        for _ in range(110):
+            t2 = random.randrange(len(trail) - 1)
+            f2 = random.random()
+            x0, y0 = trail[t2]
+            x1, y1 = trail[t2 + 1]
+            px2 = (x0 + (x1 - x0) * f2) * CELL_PX + random.uniform(-20, 20)
+            py2 = (y0 + (y1 - y0) * f2) * CELL_PX + random.uniform(-14, 14)
+            paint.ellipse((px2 - 2, py2 - 1.5, px2 + 2, py2 + 1.5),
+                          fill=random.choice([(202, 186, 146), (152, 132, 96), (216, 204, 168)]))
 
-if CHAPTER != 'ch1':
-    # 3) 해자 — 물 + 물결 + 진흙 둑
+if True:
+    # 3) 물 — 제2장은 해자, 제1장은 강물 개울. 여울(’`)은 얕은 물로 건널 수 있다.
+    #    칸 단위로 칠하면 물길이 끊겨 보이므로, 물 셀을 이어 붙인 마스크에 한 번에 그린다.
+    from PIL import ImageFilter as _IF
+    wet = [':'] if CHAPTER != 'ch1' else ['w', ':']     # 물로 칠할 지형 문자
+    band = Image.new('L', canvas.size, 0)
+    bd = ImageDraw.Draw(band)
     for y in range(MAPH):
         for x in range(MAPW):
-            if terrain[y][x] != 'w':
-                continue
-            x0, y0 = x * CELL_PX, y * CELL_PX
-            paint.rectangle((x0, y0, x0 + 63, y0 + 63), fill=(52, 96, 112))
-            for _ in range(8):
-                wy = y0 + random.randrange(6, 58)
-                wx = x0 + random.randrange(0, 42)
-                paint.line((wx, wy, wx + random.randrange(10, 22), wy), fill=(96, 146, 160), width=2)
-                paint.line((wx + 2, wy + 3, wx + random.randrange(8, 18), wy + 3), fill=(40, 78, 94), width=2)
+            if terrain[y][x] in wet:
+                # 칸 경계를 살짝 넘겨 이어 붙인다(끊김 방지)
+                bd.rectangle((x * CELL_PX - 2, y * CELL_PX - 2, x * CELL_PX + CELL_PX + 1, y * CELL_PX + CELL_PX + 1), fill=255)
+    if CHAPTER == 'ch1':
+        WATER = (74, 122, 126); WATER_HI = (112, 164, 158); WATER_LO = (54, 96, 104)
+        RIM = (86, 128, 106)
+    else:
+        WATER = (52, 96, 112); WATER_HI = (96, 146, 160); WATER_LO = (40, 78, 94)
+        RIM = (122, 106, 78)
+    # 물빛 바탕
+    layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    ld.rectangle((0, 0, canvas.width, canvas.height), fill=(*WATER, 255))
+    # 물결 — 길게 흐르는 선
+    for _ in range(46 if CHAPTER == 'ch1' else 22):
+        wy = random.randrange(0, canvas.height)
+        wx = random.randrange(-40, canvas.width)
+        ln = random.randrange(40, 150)
+        ld.line((wx, wy, wx + ln, wy + random.choice([0, 0, -1, 1])), fill=(*WATER_HI, 150), width=2)
+        ld.line((wx + 6, wy + 5, wx + ln - 8, wy + 6), fill=(*WATER_LO, 130), width=2)
+    # 가운데는 조금 어둡게(물이 깊어 보이게)
+    shade = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shade).rectangle((0, 0, canvas.width, canvas.height), fill=(*WATER_LO, 40))
+    layer = Image.alpha_composite(layer, shade)
+    layer.putalpha(band)
+    # 물가 — 마스크를 살짝 부풀린 테두리(흙빛)
+    rim = band.filter(_IF.MaxFilter(5))
+    rim_layer = Image.new('RGBA', canvas.size, (*RIM, 255))
+    rim_layer.putalpha(Image.eval(rim, lambda v: 255 if v > 0 else 0).point(lambda v: int(v * 0.85)))
+    canvas.alpha_composite(rim_layer)
+    canvas.alpha_composite(layer)
+    # 물가의 잔물결 테두리
+    shore = band.filter(_IF.MaxFilter(3)).filter(_IF.GaussianBlur(1.2))
+    shore_layer = Image.new('RGBA', canvas.size, (*WATER_HI, 255))
+    shore_layer.putalpha(Image.eval(shore, lambda v: int(120 if v > 0 else 0)))
+    mask_cut = Image.eval(band, lambda v: 255 if v == 0 else 0)
+    shore_layer.putalpha(Image.composite(shore_layer.getchannel('A'), Image.new('L', canvas.size, 0), mask_cut))
+    canvas.alpha_composite(shore_layer)
+
+    # 3b) 갈대 개울의 갈대 — 물 위로 자란 갈대 줄기
+    if CHAPTER == 'ch1':
+        reeds = [(x, y) for y in range(MAPH) for x in range(MAPW) if terrain[y][x] == 'w']
+        for (rx, ry) in reeds:
+            for _ in range(7):
+                px = rx * CELL_PX + random.randrange(6, 58)
+                py = ry * CELL_PX + random.randrange(10, 56)
+                h = random.randrange(8, 16)
+                paint.line((px, py, px - 2, py - h), fill=random.choice([(120, 150, 104), (146, 172, 118)]), width=1)
+                paint.line((px + 4, py, px + 5, py - h + 3), fill=(136, 162, 112), width=1)
+
+    # 3c) 여울 — 물이 얕아 자갈이 비치고 발자국이 지나는 곳
     for y in range(MAPH):
         for x in range(MAPW):
-            if terrain[y][x] != 'w':
+            if terrain[y][x] != ':':
                 continue
             x0, y0 = x * CELL_PX, y * CELL_PX
-            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                nx, ny = x + dx, y + dy
-                if not (0 <= nx < MAPW and 0 <= ny < MAPH) or terrain[ny][nx] == 'w':
-                    continue
-                if dx == -1:
-                    paint.rectangle((x0, y0, x0 + 6, y0 + 63), fill=(122, 106, 78))
-                elif dx == 1:
-                    paint.rectangle((x0 + 57, y0, x0 + 63, y0 + 63), fill=(122, 106, 78))
-                elif dy == -1:
-                    paint.rectangle((x0, y0, x0 + 63, y0 + 6), fill=(122, 106, 78))
-                else:
-                    paint.rectangle((x0, y0 + 57, x0 + 63, y0 + 63), fill=(122, 106, 78))
+            ford = Image.new('RGBA', (CELL_PX, CELL_PX), (0, 0, 0, 0))
+            fd = ImageDraw.Draw(ford)
+            # 여울도 물이다 — 얕은 물빛으로 칠해 개울이 끊겨 보이지 않게 한다.
+            fd.rectangle((0, 0, CELL_PX - 1, CELL_PX - 1), fill=(120, 160, 150, 255))
+            for _ in range(6):
+                wy = random.randrange(3, 60); wx = random.randrange(0, 48)
+                fd.line((wx, wy, wx + random.randrange(8, 16), wy), fill=(154, 190, 172), width=2)
+            for _ in range(76):
+                gx = random.randrange(1, 62); gy = random.randrange(1, 62)
+                r = random.choice([1, 1, 2])
+                fd.ellipse((gx, gy, gx + r, gy + r), fill=random.choice([(188, 178, 148), (156, 148, 124), (204, 194, 162), (140, 132, 108)]))
+            for _ in range(5):
+                gx = random.randrange(4, 56); gy = random.randrange(6, 58)
+                fd.line((gx, gy, gx + random.randrange(8, 16), gy), fill=(226, 220, 196), width=2)
+            canvas.alpha_composite(ford, (x0, y0))
 
-if CHAPTER != 'ch1':
-    # 4) 성 안 광장 — 실제 돌 타일 + 흙 얼룩
-        # 광장 돌바닥: 절차적으로 그린 판석(타일 이음매 없이 넓게 깔리도록).
-        YARD_BASE = (150, 144, 128)
-        slab = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
-        sdw = ImageDraw.Draw(slab)
-        tile_w, tile_h = 34, 26
-        for row in range(0, canvas.height // tile_h + 2):
-            for col in range(0, canvas.width // tile_w + 2):
-                x0 = col * tile_w + (12 if row % 2 else 0) - 12
-                y0 = row * tile_h
-                tone = random.choice([(158, 152, 134), (146, 140, 124), (164, 158, 140), (138, 132, 118)])
-                sdw.rounded_rectangle((x0 + 1, y0 + 1, x0 + tile_w - 2, y0 + tile_h - 2), radius=2, fill=(*tone, 255))
-                sdw.line((x0 + 3, y0 + 2, x0 + tile_w - 4, y0 + 2), fill=(182, 176, 156, 160), width=1)
-                sdw.line((x0 + 3, y0 + tile_h - 3, x0 + tile_w - 4, y0 + tile_h - 3), fill=(112, 106, 94, 140), width=1)
-        # 광장 밖은 잘라낸다.
-        mask = Image.new('L', canvas.size, 0)
-        md = ImageDraw.Draw(mask)
-        for y in range(MAPH):
-            for x in range(MAPW):
-                if terrain[y][x] in ('c', 'g'):
-                    md.rectangle((x * CELL_PX, y * CELL_PX, x * CELL_PX + 63, y * CELL_PX + 63), fill=255)
-        slab.putalpha(mask)
-        canvas.alpha_composite(slab)
-        # 타일을 붙인 뒤에는 alpha_composite가 다시 RGB 베이스를 흐리지 않도록 기준 팔레트를 고정한다.
-        grass_base = canvas.copy()
-        paint = ImageDraw.Draw(canvas)
-        yard = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
-        yd = ImageDraw.Draw(yard)
+if True:
+    # 4) 본진 마당(1장) / 성 안 광장(2장) — 실제 돌 타일 + 흙 얼룩
+    # 광장 돌바닥: 절차적으로 그린 판석(타일 이음매 없이 넓게 깔리도록).
+    YARD_BASE = (150, 144, 128)
+    slab = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    sdw = ImageDraw.Draw(slab)
+    tile_w, tile_h = 34, 26
+    for row in range(0, canvas.height // tile_h + 2):
+        for col in range(0, canvas.width // tile_w + 2):
+            x0 = col * tile_w + (12 if row % 2 else 0) - 12
+            y0 = row * tile_h
+            tone = random.choice([(158, 152, 134), (146, 140, 124), (164, 158, 140), (138, 132, 118)])
+            sdw.rounded_rectangle((x0 + 1, y0 + 1, x0 + tile_w - 2, y0 + tile_h - 2), radius=2, fill=(*tone, 255))
+            sdw.line((x0 + 3, y0 + 2, x0 + tile_w - 4, y0 + 2), fill=(182, 176, 156, 160), width=1)
+            sdw.line((x0 + 3, y0 + tile_h - 3, x0 + tile_w - 4, y0 + tile_h - 3), fill=(112, 106, 94, 140), width=1)
+    # 광장 밖은 잘라낸다.
+    mask = Image.new('L', canvas.size, 0)
+    md = ImageDraw.Draw(mask)
+    for y in range(MAPH):
+        for x in range(MAPW):
+            if terrain[y][x] in ('c', 'g'):
+                md.rectangle((x * CELL_PX, y * CELL_PX, x * CELL_PX + 63, y * CELL_PX + 63), fill=255)
+    slab.putalpha(mask)
+    canvas.alpha_composite(slab)
+    # 타일을 붙인 뒤에는 alpha_composite가 다시 RGB 베이스를 흐리지 않도록 기준 팔레트를 고정한다.
+    grass_base = canvas.copy()
+    paint = ImageDraw.Draw(canvas)
+    yard = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    yd = ImageDraw.Draw(yard)
+    # 마당 좌표 범위는 지형에서 구한다(챕터마다 위치가 다름).
+    yard_cells = [(x, y) for y in range(MAPH) for x in range(MAPW) if terrain[y][x] in ('c', 'g')]
+    if yard_cells:
+        yx = [c[0] for c in yard_cells]; yy = [c[1] for c in yard_cells]
         for _ in range(420):
-            px = random.uniform(12 * CELL_PX, 17 * CELL_PX)
-            py = random.uniform(1 * CELL_PX, 9 * CELL_PX)
+            px = random.uniform(min(yx) * CELL_PX, (max(yx) + 1) * CELL_PX)
+            py = random.uniform(min(yy) * CELL_PX, (max(yy) + 1) * CELL_PX)
             if terrain[int(py // CELL_PX)][int(px // CELL_PX)] not in ('c', 'g'):
                 continue
             r = random.uniform(2, 9)
             yd.ellipse((px - r, py - r * .55, px + r, py + r * .55),
                        fill=random.choice([(150, 132, 96, 70), (118, 102, 74, 55), (206, 194, 160, 50)]))
-        canvas.alpha_composite(yard)
-        paint = ImageDraw.Draw(canvas)
+    canvas.alpha_composite(yard)
+    paint = ImageDraw.Draw(canvas)
 
 if CHAPTER != 'ch1':
     # 5) 성벽 — 위에서 본 두꺼운 돌벽 + 총안(crenellations). 바닥과 강하게 대비시킨다.
@@ -350,8 +414,8 @@ def campfire(cfx, cfy):
 
 if CHAPTER == 'ch1':
     # 제1장 탁군 평야 — 동쪽 갈대밭 안쪽의 거병 본진. 천막·마차·통 + 깃발.
-    for name, x, y, h in [('bandit-tent.png', 9.55, 1.75, 62), ('bandit-tent-blue.png', 14.45, 2.35, 52),
-                          ('bandit-tent.png', 15.75, 5.15, 48), ('bandit-tent-blue.png', 7.15, 0.35, 44)]:
+    for name, x, y, h in [('bandit-tent.png', 13.25, 7.15, 58), ('bandit-tent-blue.png', 15.05, 7.35, 46),
+                          ('bandit-tent.png', 14.35, 5.85, 42), ('bandit-tent-blue.png', 12.55, 4.55, 38)]:
         tp = A / 'props' / name
         if tp.exists():
             im = Image.open(tp).convert('RGBA')
@@ -362,18 +426,25 @@ if CHAPTER == 'ch1':
                                         x * CELL_PX + im.width * 1.05, y * CELL_PX + h + 7), fill=(20, 30, 20, 120))
             canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(3)))
             canvas.alpha_composite(im, (int(x * CELL_PX), int(y * CELL_PX)))
-    for name, x, y, h in [('bandit-wagon.png', 11.35, 3.55, 34), ('bandit-barrel.png', 12.35, 2.05, 16),
-                          ('bandit-barrel.png', 8.55, 4.05, 15)]:
+    for name, x, y, h in [('bandit-wagon.png', 13.9, 6.2, 30), ('bandit-barrel.png', 15.35, 6.85, 15),
+                          ('bandit-barrel.png', 12.85, 8.35, 14)]:
         pr = A / 'props' / name
         if pr.exists():
             im = Image.open(pr).convert('RGBA')
             r = h / im.height
             im = im.resize((max(1, round(im.width * r)), h), Image.LANCZOS)
             canvas.alpha_composite(im, (int(x * CELL_PX), int(y * CELL_PX)))
-    for bx, by in [(9.05, 2.55), (13.55, 3.35), (14.75, 1.35), (10.55, 4.85)]:
-        banner(bx * CELL_PX, by * CELL_PX, h=48)
-    cfx, cfy = 11.55 * CELL_PX, 2.95 * CELL_PX
+    for bx, by in [(13.15, 7.05), (15.15, 6.85), (12.45, 6.55), (14.65, 8.35)]:
+        banner(bx * CELL_PX, by * CELL_PX, h=46)
+    cfx, cfy = 14.05 * CELL_PX, 7.55 * CELL_PX
     campfire(cfx, cfy)
+    # 북동 갈대 주머니 — 군량을 지키는 낡은 통(보물 칸 바로 옆)
+    guard_barrel = A / 'props' / 'bandit-barrel.png'
+    if guard_barrel.exists():
+        gb = Image.open(guard_barrel).convert('RGBA')
+        gr = 14 / gb.height
+        gb = gb.resize((max(1, round(gb.width * gr)), 14), Image.LANCZOS)
+        canvas.alpha_composite(gb, (int(17.15 * CELL_PX), int(0.45 * CELL_PX)))
     warm = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
     ImageDraw.Draw(warm).ellipse((cfx - 150, cfy - 120, cfx + 150, cfy + 120), fill=(255, 172, 74, 36))
     canvas.alpha_composite(warm.filter(ImageFilter.GaussianBlur(38)))
@@ -419,11 +490,14 @@ canvas.alpha_composite(light.filter(ImageFilter.GaussianBlur(80)))
 
 canvas.convert('RGB').save(A / OUT_FILE, optimize=True)
 print(CHAPTER, 'map ->', OUT_FILE, canvas.size)
-if '--map-only' in sys.argv:
+# 기본 실행은 예전처럼 지도 + 유닛 카드를 모두 만들고,
+# --map-only면 지도만(카드 PNG를 덮어쓰지 않음), --units면 카드만 만든다.
+if '--map-only' in sys.argv and '--units' not in sys.argv:
     raise SystemExit(0)
 
-# ---------------------------------------------------------------- 유닛 카드
-UNIT_MAP = {
+if '--units' in sys.argv:
+    # ------------------------------------------------------------ 유닛 카드
+  UNIT_MAP = {
     'liubei', 'guanyu', 'zhangfei', 'luzhi', 'gongsun', 'jiao', 'liang', 'bao', 'elite', 'bozai',
 }
 ACCENT = {

@@ -25,7 +25,9 @@
     p: { name: '호뢰관문', icon: 'castle', move: 2, def: 1, evade: 0, desc: '호뢰관의 성문. 좁은 관문 하나로 관중으로 들어갑니다. 이동력 2, 방어 +1.' },
     b: { name: '관문 마당', icon: 'flag', move: 1, def: 1, evade: 5, desc: '동탁군이 진을 친 관문 마당. 방어 +1, 회피 +5%.' },
     M: { name: '산길', icon: 'tree', move: 2, def: 0, evade: 10, desc: '험준한 산길. 이동력 2, 회피 +10%. 기병도 이 길을 오를 수 있습니다.' },
-    v: { name: '산봉우리', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '깎아지른 봉우리. 어떤 장수도 넘을 수 없습니다.' }
+    v: { name: '산봉우리', icon: 'tree', move: '불가', def: 0, evade: 0, desc: '깎아지른 봉우리. 어떤 장수도 넘을 수 없습니다.' },
+    // 제1장 개울의 얕은 여울 — 보병도 기병도 건널 수 있지만 느리다.
+    ':': { name: '여울', icon: 'link', move: 2, def: -1, evade: 0, desc: '무릎까지 차는 얕은 물. 이동력 2, 방어 -1. 개울을 건널 수 있는 몇 안 되는 곳입니다.' }
   };
 
   // ---------------------------------------------------------------- 장수 카탈로그
@@ -128,33 +130,42 @@
       id: 'ch1', no: '01', en: 'THE OATH IN THE REEDS', ko: '제1장 · 도원결의', title: '탁군 평야', subtitle: '도를 나누어 의를 맺다',
       brief: '탁군 평야에 황건적 거병이 웅크리고 있습니다. 도원결의를 맺은 세 형제가 의병을 이끌고 정원지의 본진을 깨뜨려야 합니다.',
       location: ['탁군 평야', '갈대밭 의병 진지'], weather: '맑음', grade: 'warm', icon: 'grass', image: 'assets/plains-ch1.png',
+      // 제1장 — 파이어엠블렘식 재설계(v0.8)
+      //   · 서쪽 갈대밭 진지에서 1칸 협로(수림)를 지나 남쪽 여울로 개울을 건넌다.
+      //   · 북쪽에도 얕은 여울이 있어 두 갈래 길: 본진 정면 / 북동 군량 주머니.
+      //   · 거병 본진은 동남쪽 마당('c') 3×2, 어귀는 바위 하나로 막혀 있다.
       map: [
         '##################',
-        '###...f......f.###',
-        '##..f.f...ccc...##',
-        '#.....f..ccc.f..#.',
-        '#..f.....f.c..f..#',
-        '#....f..f...f....#',
-        '#...f.....f...ff.#',
-        '##....f.........##',
-        '###..f.f.....f.###',
+        '#........w....ff.#',
+        '#.f..ff...:...f.f#',
+        '#..f..##fw...f...#',
+        '#...f.##.w.f.....#',
+        '#.....##fw..f....#',
+        '#........:.......#',
+        '#.f......:.f#ccc.#',
+        '#.....##....fccc.#',
         '##################'
       ],
       labels: [
-        { cls: 'plains-label', ko: '탁군 평야', en: 'Ta Kün Plain', at: [16, 30] },
-        { cls: 'forest-label', ko: '갈대 수림', en: 'Reed Swale', at: [9, 22] },
-        { cls: 'kingdom-label', ko: '황건적 · 거병 본진', icon: 'flag', at: [61, 14] },
-        { cls: 'landing-label', ko: '도원결의 · 의병 진지', icon: 'flag', at: [22, 82] }
+        { cls: 'plains-label', ko: '탁군 평야', en: 'Ta Kün Plain', at: [12, 34] },
+        { cls: 'forest-label', ko: '갈대 협로', en: 'Reed Narrows', at: [39, 22] },
+        { cls: 'kingdom-label', ko: '황건적 · 거병 본진', icon: 'flag', at: [70, 84] },
+        { cls: 'landing-label', ko: '도원결의 · 의병 진지', icon: 'flag', at: [18, 90] }
       ],
       // 지도에 미리 심는 유닛: id는 DEFS 키, 좌표만 챕터가 정한다.
       units: [
-        ['liubei', 4, 7], ['guanyu', 5, 7], ['zhangfei', 3, 7],
-        ['zhengyuan', 11, 3], ['deng', 14, 4],
-        ['bandit1', 8, 7], ['bandit2', 9, 5], ['bandit3', 11, 5], ['archer1', 12, 6], ['archer2', 6, 4]
+        // 출격 3인 — 서쪽 갈대밭 진지
+        ['liubei', 3, 8], ['guanyu', 4, 8], ['zhangfei', 2, 8],
+        // 거병 본진: 두목 정원지 + 부하 등무
+        ['zhengyuan', 15, 7], ['deng', 11, 8],
+        // 협로를 지키는 보병 2 + 개울 건너 궁병 1
+        ['bandit1', 7, 6], ['bandit2', 6, 6], ['archer1', 11, 6],
+        // 북쪽 여울을 감시하는 보병 + 북동 군량 주머니를 지키는 궁병
+        ['bandit3', 9, 2], ['archer2', 13, 1]
       ],
       // 사이드 목표: 주 경로(서→동)에서 벗어난 남서 수림 끝의 군량 상자.
       // 가져오면 전원이 경험치를 얻지만, 안 가져와도 승리에는 지장이 없다(파이어엠블렘식 사이드 목표).
-      treasure: { x: 1, y: 5, name: '거병 본진의 군량', exp: 30, note: '서쪽 갈대밭 끝, 진지에서 서쪽으로 (주 진군로 반대편)' },
+      treasure: { x: 16, y: 1, name: '거병 본진의 군량', exp: 30, note: '북동 갈대 주머니 — 북쪽 여울을 건너 개울을 따라 올라가야 합니다(주 진군로 반대편)' },
       party: ['liubei', 'guanyu', 'zhangfei'],
       boss: ['zhengyuan'], bossName: '정원지 격파', bossLine: '거병 두목 정원지를 베어 황건의 발흥을 꺾습니다.',
       defeat: ['liubei'],
@@ -344,8 +355,9 @@
   let MAP = STAGE.map;
   // 챕터마다 같은 글자라도 의미가 다를 수 있다(제1장의 'c'는 거병 본진, 제2장은 성 안 광장).
   const CHAPTER_TERRAIN = stage => {
-    const base = { '.': TERRAIN['.'], f: TERRAIN.f, '#': TERRAIN['#'] };
-    if (stage.id === 'ch1') return { ...base, c: { name: '거병 본진', icon: 'flag', move: 1, def: 1, evade: 10, desc: '황건 거병의 본진. 방어 +1, 회피 +10%. 천막과 깃발이 둘러싸고 있습니다.' } };
+    const base = { '.': TERRAIN['.'], f: TERRAIN.f, '#': TERRAIN['#'], ':': TERRAIN[':'] };
+    // 제1장의 'w'는 해자가 아니라 갈대 개울 — 같은 글자라도 챕터마다 의미가 다르다.
+    if (stage.id === 'ch1') return { ...base, w: { name: '갈대 개울', icon: 'link', move: 3, def: -1, evade: 0, desc: '수심이 깊은 개울. 보병은 이동력 3을 써서 겨우 건널 수 있고, 기병은 건널 수 없습니다. 여울로 건너세요.' }, c: { name: '거병 본진', icon: 'flag', move: 1, def: 1, evade: 10, desc: '황건 거병의 본진. 방어 +1, 회피 +10%. 천막과 깃발이 둘러싸고 있습니다.' } };
     if (stage.id === 'ch3') return { ...base, w: TERRAIN.w, H: TERRAIN.H, p: TERRAIN.p, b: TERRAIN.b, M: TERRAIN.M, v: TERRAIN.v };
     return { ...base, w: TERRAIN.w, D: TERRAIN.D, g: TERRAIN.g, c: TERRAIN.c };
   };
@@ -514,6 +526,7 @@
     const t = MAP[y][x];
     if (t === '#' || WALL_TILES.has(t)) return Infinity;   // 수림·성벽·산벽은 통과 불가 (성문은 'g'·'p')
     if (t === 'w') return u.mounted ? Infinity : 3;   // 해자는 기병이 건널 수 없다
+    if (t === ':') return 2;                          // 여울은 누구나 건널 수 있다
     if (t === 'f') return u.mounted ? 3 : 2;
     if (t === 'M') return u.mounted ? 2 : 3;          // 산길은 기병이 더 수월하다
     if (t === 'p') return 2;                           // 관문은 좁고 느리다
@@ -693,7 +706,8 @@
   const adminSnap = () => S.units.map(u => ({ id: u.id, x: u.x, y: u.y, hp: u.hp }));
   const adminFind = id => getUnit(id);
   const adminUnit = () => (ADMIN ? adminFind(ADMIN.unit) : null);
-  const adminBlocked = (x, y) => isClosedTile(x, y) || MAP[y]?.[x] === 'w';
+  // 해자(2장)는 배치 불가, 제1장 개울/여울은 얕아서 유닛을 세울 수 있다.
+  const adminBlocked = (x, y) => isClosedTile(x, y) || (MAP[y]?.[x] === 'w' && STAGE.id === 'ch2');
   // (x,y) 근처에서 비어 있고 놓을 수 있는 칸을 가까운 순서로.
   function nearbyOpen(x, y) {
     const out = [];
@@ -1493,7 +1507,7 @@
     drawDeployLayer(); if (isAdmin()) renderDeployMenu();
     // 지형 범례: 이 전장에 실제로 등장하는 지형만
     const used = new Set(STAGE.map.join('').split(''));
-    const legendClass = { '.': 'plains', f: 'forest', w: 'moat', c: 'camp', g: 'gate', '#': 'woods' };
+    const legendClass = { '.': 'plains', f: 'forest', w: 'moat', ':': 'ford', c: 'camp', g: 'gate', '#': 'woods' };
     $('terrainLegend').innerHTML = Object.keys(legendClass).filter(k => used.has(k))
       .map(k => `<span><i class="legend-${legendClass[k]}"></i>${TERRAIN_AT[k].name}</span>`).join('')
       + '<span><i class="legend-move"></i>이동</span><span><i class="legend-danger"></i>적 사거리</span>';

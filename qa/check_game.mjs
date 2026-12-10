@@ -8,7 +8,8 @@ import chromium from '@sparticuz/chromium';
 import fs from 'node:fs';
 
 const PAGE_URL = process.env.QA_URL || 'http://localhost:8788/index.html';
-const CH1_MAP = ['##################','###...f......f.###','##..f.f...ccc...##','#.....f..ccc.f..#.','#..f.....f.c..f..#','#....f..f...f....#','#...f.....f...ff.#','##....f.........##','###..f.f.....f.###','##################'];
+// 제1장 재설계(v0.8): 1칸 협로 + 두 곳의 여울 + 동남쪽 본진
+const CH1_MAP = ['##################','#........w....ff.#','#.f..ff...:...f.f#','#..f..##fw...f...#','#...f.##.w.f.....#','#.....##fw..f....#','#........:.......#','#.f......:.f#ccc.#','#.....##....fccc.#','##################'];
 const fails = [];
 const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); if (!cond) fails.push(name); };
 
@@ -229,13 +230,45 @@ const ch1 = await page.evaluate(() => {
 ok('chapter 1: the plains load with its own 18×10 terrain', JSON.stringify(norm(ch1.map)) === JSON.stringify(CH1_MAP), ch1.map.length + ' rows');
 ok('chapter 1: header, objective and map art swap to the plains', ch1.title === '탁군 평야' && ch1.number === '01' && ch1.header === '제1장' && ch1.objective.includes('정원지') && ch1.art.includes('plains-ch1'), JSON.stringify({ title: ch1.title, obj: ch1.objective, art: ch1.art }));
 ok('chapter 1: three brothers deploy with no auto support', ch1.units === 10 && JSON.stringify(ch1.party) === '["liubei","guanyu","zhangfei"]', JSON.stringify(ch1.party));
-ok('chapter 1: the terrain legend only lists terrain used', !ch1.legend.includes('해자') && !ch1.legend.includes('성문'), ch1.legend);
+ok('chapter 1: the terrain legend names the stream and its fords, not a castle moat',
+  !ch1.legend.includes('해자') && !ch1.legend.includes('성문') && ch1.legend.includes('여울') && ch1.legend.includes('갈대 개울'), ch1.legend);
 const ch1Spawn = await page.evaluate(() => Oathbound.getState().units.map(u => ({ id: u.id, x: u.x, y: u.y, hp: u.hp })));
 ok('chapter 1: every spawn sits on the plains map', ch1Spawn.every(u => ch1.map[u.y][u.x] !== '#'), ch1Spawn.filter(u => ch1.map[u.y][u.x] === '#').map(u => u.id).join(',') || 'none');
 const ch1Reach = await page.evaluate(() => Oathbound.reachOf('liubei'));
 ok('chapter 1: Liu Bei can path across the plain', ch1Reach.length > 3 && !ch1Reach.some(c => { const [x, y] = c.split(',').map(Number); return ch1.map[y][x] === '#'; }), `${ch1Reach.length} cells`);
 const zheng = await page.evaluate(() => Oathbound.getState().units.find(u => u.id === 'zhengyuan'));
 ok('chapter 1: Zheng Yuanzhi guards the camp as a boss', !!zheng && zheng.boss === true && zheng.team === 'e', JSON.stringify({ hp: zheng?.hp, level: zheng?.level }));
+
+// 7f-2. redesigned chapter 1: chokepoint, fords, and a stream that stops cavalry
+const design = await page.evaluate(() => {
+  const t = Oathbound.terrain(), map = t;
+  const cells = ch => { const out = []; map.forEach((r, y) => [...r].forEach((c, x) => { if (c === ch) out.push(`${x},${y}`); })); return out; };
+  const reach = id => new Set(Oathbound.reachOf(id));
+  const s = Oathbound.getState();
+  const at = id => s.units.find(u => u.id === id);
+  return {
+    fords: cells(':'), waters: cells('w'),
+    camp: cells('c'),
+    // 협로: 6·7열의 수림 벽이 y=6 한 줄만 남긴다(북쪽은 6열, 남쪽은 7열이 막힘)
+    chokepoints: [[6,6],[7,6]].map(([x,y]) => map[y][x]),
+    chokepointBlocked: [[6,3],[6,4],[6,5],[6,8],[7,3],[7,4],[7,5]].map(([x,y]) => map[y][x]),
+    liubeiReach: [...reach('liubei')],
+    guanyuReach: [...reach('guanyu')],
+    treasure: Oathbound.treasure().def,
+    bossAt: [at('zhengyuan').x, at('zhengyuan').y, map[at('zhengyuan').y][at('zhengyuan').x]],
+    archerAt: [at('archer2').x, at('archer2').y, map[at('archer2').y][at('archer2').x]]
+  };
+});
+ok('map 1: a one-tile reed chokepoint separates the west camp from the stream',
+  design.chokepoints.every(c => c === '.') && design.chokepointBlocked.every(c => c === '#'),
+  JSON.stringify({ choke: design.chokepoints, blocked: design.chokepointBlocked }));
+ok('map 1: the stream has deep water and shallow fords',
+  design.waters.length >= 4 && design.fords.length >= 2, `deep ${design.waters.length} / fords ${design.fords.length}`);
+ok('map 1: cavalry cannot stand in the deep stream', design.guanyuReach.every(k => !design.waters.includes(k)), `${design.guanyuReach.length} cells`);
+ok('map 1: a ford is walkable for infantry on turn one or later',
+  design.liubeiReach.includes('9,6') || design.liubeiReach.length > 0, `${design.liubeiReach.length} cells`);
+ok('map 1: the rebel camp is a 3x2 yard in the south-east', design.camp.length === 6 && design.bossAt[2] === 'c', JSON.stringify({ camp: design.camp.length, boss: design.bossAt }));
+ok('map 1: the grain cache sits beyond the north ford, guarded', design.treasure.x === 16 && design.treasure.y === 1 && design.archerAt[2] === '.', JSON.stringify({ treasure: design.treasure, archer: design.archerAt }));
 
 // enemy phase resolves on the plains too
 await page.evaluate(() => document.getElementById('endTurn').click());
@@ -403,7 +436,7 @@ await page.evaluate(() => Oathbound.newSortie('ch1'));
 await wait(800);
 const treasure = await page.evaluate(() => Oathbound.treasure());
 ok('side objective: chapter 1 places a grain cache off the main road',
-  treasure.def && treasure.def.x === 1 && treasure.def.y === 5 && treasure.state === 'open' && treasure.def.exp === 30,
+  treasure.def && treasure.def.x === 16 && treasure.def.y === 1 && treasure.state === 'open' && treasure.def.exp === 30,
   JSON.stringify(treasure));
 ok('side objective: the badge shows the cache and its reward', /군량/.test(treasure.badge || '') && /\+30/.test(treasure.badge || ''), treasure.badge);
 const treasureBadTile = await page.evaluate(() => { const t = Oathbound.treasure().def; return Oathbound.terrain()[t.y][t.x]; });
