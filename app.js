@@ -39,33 +39,33 @@
     luzhi:    ['노식', 'LU ZHI', '학식의 힐러', 'heart', 22, 6, 4, 6, 4, [1, 1], { support: true, heal: 12, healRange: 2, shortRole: '힐러', level: 5, bio: '한실의 대학자이자 노장. 부상병을 거두며 의병을 이끈다.' }],
     gongsun:  ['공손찬', 'GONGSUN ZAN', '백마의 기병 · 자동', 'horse', 30, 14, 6, 10, 6, [1, 1], { npc: true, support: true, mounted: true, shortRole: '기병', level: 6, bio: '백마를 타고 황건을 몰아낸 유주 자사. 맹렬하지만 혼자만 빠르다.' }],
     // 황건적 본대 — 광종성
-    jiao:   ['장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 40, 11, 5, 7, 4, [1, 2], { team: 'e', magic: true, level: 8, shortRole: '대현량사' }],
-    liang:  ['장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 46, 12, 4, 5, 0, [1, 2], { team: 'e', boss: true, level: 7, shortRole: '인공장군' }],
-    bao:    ['장보', 'ZHANG BAO', '지공장군 · 광종성 수비장', 'crown', 44, 13, 4, 5, 0, [1, 1], { team: 'e', boss: true, level: 7, shortRole: '지공장군' }],
-    bozai:  ['파재', 'BO CAI', '황건적 · 무리', 'shield', 26, 10, 4, 4, 3, [1, 1], { team: 'e', level: 5, shortRole: '황건적 무리' }],
-    elite1: ['황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], { team: 'e', level: 4, shortRole: '정예부대' }],
-    elite2: ['황건적 궁병', 'ARCHER', '황건적 · 활잡이', 'bow', 18, 11, 3, 6, 4, [2, 2], { team: 'e', level: 4, shortRole: '궁병' }],
-    elite3: ['황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], { team: 'e', level: 4, shortRole: '정예부대' }],
+    jiao:   ['장각', 'ZHANG JIAO', '대현량사 · 황건적 우두머리', 'wand', 40, 11, 5, 7, 4, [1, 2], { team: 'e', magic: true, ai: 'zone', level: 8, shortRole: '대현량사' }],
+    liang:  ['장량', 'ZHANG LIANG', '인공장군 · 광종성 수비장', 'crown', 46, 12, 4, 5, 0, [1, 2], { team: 'e', boss: true, ai: 'guard', level: 7, shortRole: '인공장군' }],
+    bao:    ['장보', 'ZHANG BAO', '지공장군 · 광종성 수비장', 'crown', 44, 13, 4, 5, 0, [1, 1], { team: 'e', boss: true, ai: 'guard', level: 7, shortRole: '지공장군' }],
+    bozai:  ['파재', 'BO CAI', '황건적 · 무리', 'shield', 26, 10, 4, 4, 3, [1, 1], { team: 'e', ai: 'charge', level: 5, shortRole: '황건적 무리' }],
+    elite1: ['황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], { team: 'e', ai: 'charge', level: 4, shortRole: '정예부대' }],
+    elite2: ['황건적 궁병', 'ARCHER', '황건적 · 활잡이', 'bow', 18, 11, 3, 6, 4, [2, 2], { team: 'e', ai: 'zone', level: 4, shortRole: '궁병' }],
+    elite3: ['황건적 정예', 'ELITE', '황건적 · 정예부대', 'sword', 20, 11, 4, 5, 4, [1, 1], { team: 'e', ai: 'zone', level: 4, shortRole: '정예부대' }],
     // 황건적 본대 — 탁군 평야(제1장)
-    deng:      ['등무', 'DENG MAO', '황건적 · 거병대장', 'shield', 24, 9, 5, 4, 3, [1, 1], { team: 'e', level: 5, shortRole: '황건적 대장' }],
-    zhengyuan: ['정원지', 'ZHENG YUANZHI', '황건적 · 좌장군', 'crown', 38, 10, 5, 5, 0, [1, 2], { team: 'e', boss: true, level: 6, shortRole: '거병 두목' }],
-    bandit1:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
-    bandit2:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
-    bandit3:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', level: 2, shortRole: '보병' }],
-    archer1:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', level: 3, shortRole: '궁병' }],
-    archer2:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', level: 3, shortRole: '궁병' }],
+    deng:      ['등무', 'DENG MAO', '황건적 · 거병대장', 'shield', 24, 9, 5, 4, 3, [1, 1], { team: 'e', ai: 'charge', level: 5, shortRole: '황건적 대장' }],
+    zhengyuan: ['정원지', 'ZHENG YUANZHI', '황건적 · 좌장군', 'crown', 38, 10, 5, 5, 0, [1, 2], { team: 'e', boss: true, ai: 'guard', level: 6, shortRole: '거병 두목' }],
+    bandit1:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', ai: 'zone', level: 2, shortRole: '보병' }],
+    bandit2:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', ai: 'zone', level: 2, shortRole: '보병' }],
+    bandit3:   ['황건적 보병', 'YELLOW TURBAN', '황건적 · 보병', 'sword', 18, 8, 3, 4, 4, [1, 1], { team: 'e', ai: 'zone', level: 2, shortRole: '보병' }],
+    archer1:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', ai: 'zone', level: 3, shortRole: '궁병' }],
+    archer2:   ['황건적 궁병', 'YELLOW BOWMAN', '황건적 · 궁병', 'bow', 16, 7, 2, 5, 4, [2, 2], { team: 'e', ai: 'zone', level: 3, shortRole: '궁병' }],
     // 동맹군 — 호뢰관(제3장). 아군 페이즈에 자동으로 싸우는 지원 부대.
     yuanshao: ['원소', 'YUAN SHAO', '하내 명문 · 창병', 'spear', 34, 13, 6, 6, 4, [1, 1], { npc: true, support: true, level: 6, shortRole: '창병', bio: '명문 원씨의 장남. 관도에서 조조와 겨룰 인물이지만, 지금은 동탁을 함께 칩니다.' }],
     caocao:   ['조조', 'CAO CAO', '난세의 검병', 'sword', 33, 14, 6, 8, 5, [1, 1], { npc: true, support: true, level: 5, shortRole: '검병', bio: '탁군에서 의병을 일으킨 검병. 호뢰관에서 여포를 막아서는 결단을 내립니다.' }],
     sunjian:  ['손견', 'SUN JIAN', '호랑이의 기병', 'horse', 36, 14, 6, 8, 6, [1, 1], { npc: true, support: true, mounted: true, level: 6, shortRole: '기병', bio: '강동의 호랑이. 산길을 타고 관문 뒤편까지 파고듭니다.' }],
     yuanshu:  ['원술', 'YUAN SHU', '원씨의 궁병', 'bow', 26, 11, 4, 5, 4, [2, 2], { npc: true, support: true, level: 4, shortRole: '궁병', bio: '원씨 집안의 후계자. 뒤에서 활을 쏘는 것을 좋아합니다.' }],
     // 동탁군 — 호뢰관
-    hudong:   ['동탁', 'DONG ZHUO', '서량의 폭군', 'crown', 64, 16, 8, 6, 3, [1, 1], { team: 'e', boss: true, level: 9, shortRole: '서량의 폭군', bio: '한실을 쥐락펴락하는 서량의 군벌. 관문 뒤에서 여포를 부립니다.' }],
-    lvbu:     ['여포', 'LÜ BU', '무쌍의 장수 · 천하제일', 'sword', 74, 20, 9, 11, 6, [1, 1], { team: 'e', boss: true, elite: true, level: 12, shortRole: '천하무쌍', bio: '인중여포. 마중적토. 홀로 덤비는 장수는 반격 두 번에 쓰러집니다. 관우와 장비의 협공이 답입니다.' }],
-    huaxiong: ['화웅', 'HUA XIONG', '관문의 선봉', 'shield', 40, 13, 6, 6, 4, [1, 1], { team: 'e', boss: true, guardFront: true, level: 6, shortRole: '관문 선봉', bio: '호뢰관 앞을 막아선 서량의 선봉장. 관문을 지키는 첫 번째 벽입니다.' }],
-    lisu:     ['이유', 'LI SU', '동탁군 · 모사 검병', 'wand', 30, 11, 5, 7, 5, [1, 2], { team: 'e', magic: true, level: 6, shortRole: '모사' }],
-    lijue:    ['이각', 'LI JUE', '동탁군 · 기병', 'horse', 32, 12, 5, 7, 6, [1, 1], { team: 'e', mounted: true, level: 6, shortRole: '기병' }],
-    guosi:    ['곽사', 'GUO SI', '동탁군 · 기병', 'horse', 30, 11, 5, 7, 6, [1, 1], { team: 'e', mounted: true, level: 5, shortRole: '기병' }]
+    hudong:   ['동탁', 'DONG ZHUO', '서량의 폭군', 'crown', 64, 16, 8, 6, 3, [1, 1], { team: 'e', boss: true, ai: 'guard', level: 9, shortRole: '서량의 폭군', bio: '한실을 쥐락펴락하는 서량의 군벌. 관문 뒤에서 여포를 부립니다.' }],
+    lvbu:     ['여포', 'LÜ BU', '무쌍의 장수 · 천하제일', 'sword', 74, 20, 9, 11, 6, [1, 1], { team: 'e', boss: true, elite: true, ai: 'charge', level: 12, shortRole: '천하무쌍', bio: '인중여포. 마중적토. 홀로 덤비는 장수는 반격 두 번에 쓰러집니다. 관우와 장비의 협공이 답입니다.' }],
+    huaxiong: ['화웅', 'HUA XIONG', '관문의 선봉', 'shield', 40, 13, 6, 6, 4, [1, 1], { team: 'e', boss: true, guardFront: true, ai: 'guard', level: 6, shortRole: '관문 선봉', bio: '호뢰관 앞을 막아선 서량의 선봉장. 관문을 지키는 첫 번째 벽입니다.' }],
+    lisu:     ['이유', 'LI SU', '동탁군 · 모사 검병', 'wand', 30, 11, 5, 7, 5, [1, 2], { team: 'e', magic: true, ai: 'zone', level: 6, shortRole: '모사' }],
+    lijue:    ['이각', 'LI JUE', '동탁군 · 기병', 'horse', 32, 12, 5, 7, 6, [1, 1], { team: 'e', mounted: true, ai: 'charge', level: 6, shortRole: '기병' }],
+    guosi:    ['곽사', 'GUO SI', '동탁군 · 기병', 'horse', 30, 11, 5, 7, 6, [1, 1], { team: 'e', mounted: true, ai: 'charge', level: 5, shortRole: '기병' }]
   };
   // 초상화(카드·토큰)는 같은 병종끼리 공유한다.
   const PORTRAIT = {
@@ -152,6 +152,9 @@
         ['zhengyuan', 11, 3], ['deng', 14, 4],
         ['bandit1', 8, 7], ['bandit2', 9, 5], ['bandit3', 11, 5], ['archer1', 12, 6], ['archer2', 6, 4]
       ],
+      // 사이드 목표: 주 경로(서→동)에서 벗어난 남서 수림 끝의 군량 상자.
+      // 가져오면 전원이 경험치를 얻지만, 안 가져와도 승리에는 지장이 없다(파이어엠블렘식 사이드 목표).
+      treasure: { x: 1, y: 5, name: '거병 본진의 군량', exp: 30, note: '서쪽 갈대밭 끝, 진지에서 서쪽으로 (주 진군로 반대편)' },
       party: ['liubei', 'guanyu', 'zhangfei'],
       boss: ['zhengyuan'], bossName: '정원지 격파', bossLine: '거병 두목 정원지를 베어 황건의 발흥을 꺾습니다.',
       defeat: ['liubei'],
@@ -310,8 +313,8 @@
     return snaps && snaps[id] ? u : { ...u, x, y };
   });
   const BOSS_LV = stage => stage.id === 'ch1' ? 6 : 7;
-  const xpGain = (kind = 'hit') => kind === 'boss' ? BASE_EXP + BOSS_BONUS : kind === 'ko' ? BASE_EXP + KO_BONUS : BASE_EXP;
-  const SAVE_KEY = 'oathbound_save_v8', PROG_KEY = 'oathbound_progress_v1', SETTINGS_KEY = 'oathbound_settings_v3';
+  const xpGain = (kind = 'hit') => typeof kind === 'number' ? kind : kind === 'boss' ? BASE_EXP + BOSS_BONUS : kind === 'ko' ? BASE_EXP + KO_BONUS : BASE_EXP;
+  const SAVE_KEY = 'oathbound_save_v9', PROG_KEY = 'oathbound_progress_v1', SETTINGS_KEY = 'oathbound_settings_v3';
   const safeRead = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v === null ? fallback : v; } catch { return fallback; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
   let settings = { sound: false, tips: true, motion: true, ...safeRead(SETTINGS_KEY, {}) };
@@ -329,8 +332,9 @@
   // 세이브 검증: 그 챕터의 유닛이 전부 있고, 걷거나 설 수 있는 칸에 있습니다.
   const stageSize = stage => ({ w: Math.max(...stage.map.map(r => r.length)), h: stage.map.length });
   function validSave(stage, saved) {
-    if (!saved || saved.version !== 8 || saved.chapter !== stage.id) return false;
-    if (!Array.isArray(saved.units) || saved.units.length !== stage.units.length || saved.over) return false;
+    if (!saved || saved.version !== 9 || saved.chapter !== stage.id) return false;
+    // v9: 전투 중 등장하는 유닛(증원)을 허용하려고 최소 개수만 확인합니다.
+    if (!Array.isArray(saved.units) || saved.units.length < stage.units.length || saved.over) return false;
     return saved.units.every(u => Number.isFinite(u.hp) && u.hp >= 0
       && Number.isFinite(u.x) && Number.isFinite(u.y) && u.x >= 0 && u.x < stageSize(stage).w && u.y >= 0 && u.y < stage.map.length
       && stage.units.some(([id]) => id === u.id));
@@ -355,6 +359,8 @@
       chapter: STAGE.id, units, turn: saved ? saved.turn || 1 : 1, phase: 'p', focused: firstAlly, selected: null,
       mode: 'idle', origin: null, reach: null, moveThreat: null, previewId: null, target: null, hover: null, path: [],
       grid: false, threat: false, threatFocus: null, zoom: 1, pan: { x: 0, y: 0 }, busy: false, over: false,
+      // 사이드 목표(보물): 'open' → 'taken'. 세이브 v9부터 같이 저장합니다.
+      treasure: STAGE.treasure ? (saved?.treasure === 'taken' ? 'taken' : 'open') : null,
       logs: saved ? (saved.logs || []) : [{ turn: 1, msg: `${STAGE.location[0]} 아래에 당도했습니다. ${STAGE.brief}` }]
     };
   };
@@ -414,7 +420,7 @@
   function saveGame() {
     if (S.phase !== 'p' || S.busy || S.over || isAdmin()) return;
     const record = chapterProgress(STAGE.id);
-    record.save = { version: 8, chapter: STAGE.id, units: S.units, turn: S.turn, logs: S.logs, over: false };
+    record.save = { version: 9, chapter: STAGE.id, units: S.units, turn: S.turn, logs: S.logs, treasure: S.treasure, over: false };
     progress.current = STAGE.id;
     safeWrite(SAVE_KEY, record.save);   // 최근 세이브를 단일 키로도 남겨 둡니다(디버깅·이관용).
     safeWrite(PROG_KEY, progress);
@@ -622,7 +628,7 @@
     const healMode = isActing && S.mode === 'heal';
     panel.className = `unit-panel panel${forecasting ? ' has-forecast' : ''}`;
     const place = terrainAt(u.x, u.y);
-    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.support ? 'ALLIED SUPPORT' : 'SWORN BROTHERS') : (u.elite ? 'UNMATCHED WARRIOR' : u.boss ? 'DONG ZHOU' : 'DONG ZHUO ARMY')}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
+    panel.innerHTML = `<div class="unit-card-art${u.team === 'e' ? ' enemy' : ''}"><div class="unit-card-copy"><div class="unit-affiliation">${icon(u.team === 'p' ? 'diamond' : 'sword')}${u.team === 'p' ? (u.support ? 'ALLIED SUPPORT' : 'SWORN BROTHERS') : (u.elite ? 'UNMATCHED WARRIOR' : u.boss ? 'DONG ZHOU' : 'DONG ZHUO ARMY')}</div><div class="unit-card-name"><h3>${u.name}</h3><span>${u.en}</span></div><div class="unit-role">${icon(u.roleIcon)}${u.role}</div><div class="unit-level">Lv.<b>${String(u.team === 'e' ? (u.level || 1) : u.level).padStart(2, '0')}</b></div></div><img src="${portrait(u)}" ${fallbackArt(u)} alt="${u.name}의 카드 일러스트"></div><div class="unit-health"><div class="unit-health-label"><span>${forecasting ? u.name + ' · ' : ''}HP <span style="opacity:.45;margin-left:4px">생명력</span></span><strong>${u.hp} <small>/ ${u.max}</small></strong></div><div class="health-bar"><span style="width:${u.hp / u.max * 100}%"></span></div>${u.team === 'p' ? `<div class="exp-row"><span class="exp-label">EXP</span><span class="exp-bar"><i style="width:${u.exp}%"></i></span><span class="exp-value">${u.exp}</span></div>` : ''}</div><div class="unit-stats"><div class="unit-stat"><span>${icon(u.magic ? 'wand' : 'sword')}${u.magic ? '마력' : '공격'}</span><b>${u.atk}</b></div><div class="unit-stat"><span>${icon('shield')}방어</span><b>${u.def}</b></div><div class="unit-stat"><span>${icon('feather')}속도</span><b>${u.spd}</b></div><div class="unit-stat"><span>${icon('move')}이동</span><b>${u.mv}</b></div></div>${forecasting ? forecastHtml(u, getUnit(S.target)) : ''}${forecasting ? `<div class="unit-actions"><button class="action-button primary" id="confirmAttack">${icon('sword')}공격 실행</button><button class="action-button" id="cancelAction">취소</button></div>` : attackMode || healMode ? `<div class="action-prompt">${healMode ? '회복할 아군을 선택하세요.' : '적에게 커서를 올려 예상 결과를 보고, 클릭해 공격하세요.'}</div><div class="unit-actions"><button class="action-button" id="cancelAction">${icon('undo')}돌아가기</button></div>` : `<div class="unit-state-line"><span>${icon(place.icon)}${place.name} ${place.def ? '· 방어 +' + place.def : ''}</span><span>${u.hp <= 0 ? '전투불능' : u.done ? '행동 완료' : u.team === 'e' ? '적군 · 사거리 ' + fmtRange(u) + aiTagHtml(u) : '사거리 ' + fmtRange(u) + (u.fly ? ' · 비행' : u.heal ? ` · 치유 ${u.heal} (${healRange(u)}칸)` : '')}</span></div>`}`;
     // 행동 메뉴(공격/스킬/아이템/대기)는 지도 위 캐릭터 옆 창(#actionMenu)에서 처리합니다.
     if ($('cancelAction')) $('cancelAction').onclick = cancelAction;
     if ($('confirmAttack')) $('confirmAttack').onclick = confirmAttack;
@@ -878,6 +884,27 @@
     card.style.transform = `scale(${1 / S.zoom}) translate(${tx}, ${ty})`;
   }
   // 호뢰관: 화웅 → 동탁 → 여포 순으로 목표가 갱신된다.
+  // 미션 패널의 '사이드 목표' 줄. 보물이 있는 챕터에서만 나타나고, 획득하면 ✓로 바뀝니다.
+  function renderSideObjective() {
+    const box = document.querySelector('.mission-condition');
+    if (!box) return;
+    let row = box.querySelector('.side-objective');
+    if (!STAGE.treasure) { row?.remove(); return; }
+    if (!row) {
+      row = document.createElement('span'); row.className = 'side-objective';
+      box.append(row);
+    }
+    const t = STAGE.treasure, taken = S.treasure === 'taken';
+    row.innerHTML = `<i class="condition-dot ${taken ? 'done' : 'blue'}"></i>사이드<span>${taken ? `✓ ${t.name}` : `${t.name} · +${t.exp} EXP`}</span>`;
+    row.title = t.note || '';
+    row.classList.toggle('is-done', taken);
+  }
+  // 적 정보 패널에 AI 성격을 한 줄로 알려 줍니다(플레이어가 적 행동을 학습할 수 있게).
+  function aiTagHtml(u) {
+    if (!u || u.team !== 'e') return '';
+    const tag = AI_TAG(u);
+    return `<em class="ai-tag ai-${tag}" title="${AI_NOTE[tag]}">${icon(tag === 'charge' ? 'sword' : tag === 'guard' ? 'shield' : 'eye')}AI ${AI_LABEL[tag]}</em>`;
+  }
   function renderObjective() {
     const title = $('objectiveTitle'), note = $('objectiveNote');
     if (!title || !note) return;
@@ -899,7 +926,7 @@
     $('phaseKorean').innerHTML = `<i style="${S.phase === 'e' ? 'background:#cc9677' : ''}"></i>${S.phase === 'p' ? '아군 페이즈' : '적군 페이즈'}`;
     $('endTurn').disabled = S.phase === 'e' || S.busy || S.over;
   }
-  function renderAll() { renderUnits(); renderRoster(); renderInspector(); renderTurn(); drawOverlay(); renderActionMenu(); renderPreview(); }
+  function renderAll() { renderUnits(); renderRoster(); renderInspector(); renderTurn(); drawOverlay(); renderActionMenu(); renderPreview(); renderSideObjective(); }
   function drawCell(x, y, fill, stroke = null, inset = 1.5) {
     const px = x * CW + inset, py = y * CW + inset, size = CW - inset * 2;
     ctx.beginPath(); ctx.roundRect(px, py, size, size, 1.8); ctx.fillStyle = fill; ctx.fill();
@@ -915,11 +942,37 @@
     }
     return cells;
   }
+  // ---------------------------------------------------------------- 사이드 목표 · 보물
+  // 주 경로에서 벗어난 곳에 놓인 상자. 밟으면 전원이 경험치를 받고, 놓쳐도 승리에는 지장이 없다.
+  function treasureLeft() { return !!(STAGE.treasure && S.treasure === 'open'); }
+  function claimTreasure(u) {
+    const t = STAGE.treasure; if (!t || !treasureLeft() || !u || u.team !== 'p') return false;
+    S.treasure = 'taken';
+    floatEffect(u, `군량 +${t.exp} EXP`, 'treasure');
+    sound('exp'); log(`${u.name}, ${t.name} 확보! 전원에게 경험치 +${t.exp}.`);
+    for (const ally of allyFighters()) if (ally.hp > 0) awardExp(ally, t.exp);
+    notify(`${t.name} 확보 — 출전 장수 전원 경험치 +${t.exp}.`);
+    renderAll(); saveGame();
+    return true;
+  }
+  // 보물 상자를 지도에 그린다(칸 좌표 → 캔버스). 획득하면 사라진다.
+  function drawTreasure() {
+    const t = STAGE.treasure; if (!t || S.treasure !== 'open') return;
+    const cx = (t.x + .5) * CW, cy = (t.y + .5) * CW, r = CW * .3;
+    ctx.save();
+    ctx.fillStyle = '#5a3a1e'; ctx.strokeStyle = '#e9d08a'; ctx.lineWidth = .9;
+    ctx.beginPath(); ctx.roundRect(cx - r, cy - r * .78, r * 2, r * 1.56, 1.6); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#d8b96a'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(cx - r, cy - r * .22); ctx.lineTo(cx + r, cy - r * .22); ctx.stroke();
+    ctx.fillStyle = '#f5e3ae'; ctx.beginPath(); ctx.arc(cx, cy + r * .28, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   function drawOverlay() {
     ctx.clearRect(0, 0, W, H);
     if (isAdmin()) {   // 배치 모드: 격자·호버만
       if (S.grid) { ctx.strokeStyle = '#e5e3bb28'; ctx.lineWidth = .4; for (let x = 0; x <= MW; x++) { ctx.beginPath(); ctx.moveTo(x * CW, 0); ctx.lineTo(x * CW, H); ctx.stroke(); } for (let y = 0; y <= MH; y++) { ctx.beginPath(); ctx.moveTo(0, y * CW); ctx.lineTo(W, y * CW); ctx.stroke(); } }
       if (S.hover) { const [hx, hy] = S.hover; drawCell(hx, hy, '#ffe9bd22', '#ffe9bdaa', .8); }
+      drawTreasure();
       return;
     }
     if (S.grid) {
@@ -959,6 +1012,7 @@
     const focusT = S.mode === 'forecast' ? getUnit(S.target) : ['attack', 'joint'].includes(S.mode) ? getUnit(S.previewId) : null;
     if (focusT && focusT.hp > 0) drawCell(focusT.x, focusT.y, '#e2504024', '#ffb08ae6', 1);
     if (S.hover && !S.busy) { const [x, y] = S.hover; drawCell(x, y, '#fff7cd06', '#fff2c999', .6); }
+    drawTreasure();
   }
   function inspectTerrain(x, y) {
     const t = terrainAt(x, y);
@@ -1022,6 +1076,8 @@
     const path = pathTo(S.reach, x, y); S.path = []; S.hover = null; renderTurn(); drawOverlay();
     await walk(u, path); S.busy = false; S.mode = 'action';
     log(`${u.name}, ${labelAt(x, y)}(으)로 이동.`); renderAll(); inspectTerrain(x, y); sound();
+    // 사이드 목표: 보물 칸에 발을 들이면 즉시 확보합니다(이동 취소 시 되돌릴 수 없음).
+    if (STAGE.treasure && STAGE.treasure.x === x && STAGE.treasure.y === y && treasureLeft()) { claimTreasure(u); return; }
     if (!targets(u).length && !u.heal && settings.tips) notify('공격할 적이 없습니다. 대기하거나 이동을 취소하세요.');
   }
   function enterAttack() {
@@ -1207,12 +1263,34 @@
       renderUnits(); renderRoster(); renderTurn(); drawOverlay(); await delay(150);
     }
   }
+  // ---------------------------------------------------------------- 적 AI 성격
+  // 같은 '적'이라도 성격이 다르면 플레이어가 배울 거리가 생깁니다(파이어엠블렘식 AI 태그).
+  //   charge : 돌격 — 아군을 보는 즉시 달려든다.
+  //   zone   : 경계 — 아군이 자기 위협 범위를 밟기 전까지 진형을 지킨다(기본값).
+  //   guard  : 수비 — 자리를 뜨지 않는다. 다가온 상대만 제자리에서 맞는다.
+  const AI_TAG = u => u.ai || (u.boss ? 'guard' : 'zone');
+  const AI_LABEL = { charge: '돌격', zone: '경계', guard: '수비' };
+  const AI_NOTE = {
+    charge: '아군을 보면 곧장 달려듭니다.',
+    zone: '위협 범위에 들어오기 전까지 진형을 지킵니다.',
+    guard: '자리를 뜨지 않고 다가온 상대만 맞이합니다.'
+  };
+  // 아군 중 누구라도 이 적의 위협 범위(이동 후 공격 가능한 칸)에 닿았는가.
+  function inZone(e) {
+    if (!allies().length) return false;
+    const cells = threatCells(e);
+    return allies().some(a => cells.has(keyOf(a.x, a.y)));
+  }
   async function enemyAction(e) {
     if (e.hp <= 0 || !allies().length) return;
     const near = allies().sort((a, b) => dist(e, a) - dist(e, b))[0];
+    const tag = AI_TAG(e);
     // 호뢰관: 화웅이 살아 있는 동안 동탁과 여포는 관문 안쪽에서 나오지 않는다.
     if (STAGE.id === 'ch3' && e.boss && !midBossDown() && !e.guardFront) return;
-    if (e.guard && dist(e, near) > 5) return;
+    // 수비 — 일정 거리 안에 아군이 없으면 그대로 진을 지킨다.
+    if (tag === 'guard' && dist(e, near) > (e.guardRange || 4)) return;
+    // 경계 — 위협 범위 밖에 있으면 움직이지 않는다. 다가가는 순간 반응한다.
+    if (tag === 'zone' && !inZone(e)) return;
     const reach = reachable(e), options = stops(e, reach); let best = null;
     for (const [x, y] of options) {
       for (const t of allies()) {
@@ -1223,9 +1301,8 @@
     }
     if (best) {
       S.focused = e.id; renderInspector(); await walk(e, pathTo(reach, best.x, best.y)); await delay(200); await battle(e, best.target);
-    } else if (e.mv && dist(e, near) <= (STAGE.id === 'ch3' ? 99 : 8)) {
-      // 호뢰관에서는 동탁군이 관문 밖으로 나와 동맹군을 맞이한다(관문이 열린 뒤에는 두목도 추격).
-      if (e.boss && STAGE.id !== 'ch3') return;                 // 다른 챕터의 수비장은 성문을 지킨다
+    } else if (tag !== 'guard' && e.mv && dist(e, near) <= (tag === 'charge' || STAGE.id === 'ch3' ? 99 : 8)) {
+      // 돌격형은 거리와 무관하게 전진한다. 경계형은 8칸 안에서만 반응한다.
       let target = [e.x, e.y], min = dist(e, near);
       for (const [x, y] of options) {
         const n = Math.abs(x - near.x) + Math.abs(y - near.y); if (n < min) { min = n; target = [x, y]; }
@@ -1703,6 +1780,13 @@
     // --- QA 전용 훅(자동 테스트에서 이동 애니메이션 없이 전투를 확인) ---
     damage:(id, amount)=>{ const u=getUnit(id); if(!u) return false; u.hp=Math.max(0,u.hp-amount); if(u.hp<=0) unitNodes.get(id)?.classList.add('dead'); renderAll(); renderObjective(); return u.hp; },
     place:(id, x, y)=>{ const u=getUnit(id); if(!u) return false; u.x=x; u.y=y; S.origin=null; renderAll(); return true; },
+    // --- 사이드 목표 · AI 성격 QA 훅 ---
+    treasure:()=>({ def: STAGE.treasure ? {...STAGE.treasure} : null, state: S.treasure,
+      badge: document.querySelector('.side-objective')?.innerText.replace(/\s+/g,' ').trim() || null }),
+    claimTreasure:id=>claimTreasure(getUnit(id)),
+    aiTag:id=>{ const u=getUnit(id); return u ? { tag: AI_TAG(u), label: AI_LABEL[AI_TAG(u)], inZone: inZone(u) } : null; },
+    aiTags:()=>Object.fromEntries(S.units.filter(u=>u.team==='e').map(u=>[u.id, AI_TAG(u)])),
+    zoneOf:id=>[...threatCells(getUnit(id))],
     duoCalc:(aId)=>{ const u=getUnit(aId); const mate=getUnit(duoPartner(aId)); return { stage:STAGE.id, ids:DUO_IDS, inList:DUO_IDS.includes(u.id), npc:!!u.npc, done:!!u.done, mate: mate && [mate.x,mate.y,mate.done,mate.hp], d: mate ? dist(u, mate) : null, rate: duoReady(u) }; },
     duoStatus:()=>({ ready:duoReadyAny(), foes:DUO_IDS.flatMap(id=>{ const u=getUnit(id); return u && duoReady(u) ? duoFoes(u).map(f=>f.id) : []; }) }),
     jointAttack:(aId, dId)=>{ const a=getUnit(aId), d=getUnit(dId); if(!a||!d||!duoReady(a)||!duoFoes(a).includes(d)) return false; S.selected=aId; S.focused=aId; S.phase='p'; S.busy=false; S.mode='joint'; S.target=dId; confirmAttack(); return true; }

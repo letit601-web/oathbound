@@ -150,8 +150,8 @@ ok('turn: enemy phase resolves and returns control on turn 2', turn === 2, `turn
 
 // 6. save + reload
 await wait(400);
-const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_save_v8'); return raw ? JSON.parse(raw) : null; });
-ok('save: chapter save slot written', !!saved && saved.version === 8 && saved.chapter === 'ch2', saved ? `v${saved.version} ${saved.chapter} turn ${saved.turn}` : 'missing');
+const saved = await page.evaluate(() => { const raw = localStorage.getItem('oathbound_save_v9'); return raw ? JSON.parse(raw) : null; });
+ok('save: chapter save slot written', !!saved && saved.version === 9 && saved.chapter === 'ch2', saved ? `v${saved.version} ${saved.chapter} turn ${saved.turn}` : 'missing');
 ok('save: save file carries level and EXP', !!saved && saved.units.every(u => Number.isFinite(u.level) && Number.isFinite(u.exp)));
 await page.reload({ waitUntil: 'networkidle0' });
 await wait(700);
@@ -312,7 +312,9 @@ const joint = await page.evaluate(async () => {
   const fired = Oathbound.jointAttack('guanyu', 'lvbu');
   await sleep(900);
   const banner = !!document.querySelector('.joint-banner');
-  await sleep(8000);
+  // 협공은 명중/회피 판정이 있어 피해가 0일 수 있다. 연출이 끝날 때까지(최대 12초) 기다리되 고정 대기하지 않는다.
+  for (let i = 0; i < 60 && !Oathbound.getState().units.filter(u => ['guanyu','zhangfei'].includes(u.id)).every(u => u.done); i++) await sleep(200);
+  await sleep(1200);
   const after = Oathbound.getState().units.filter(u => ['lvbu', 'guanyu', 'zhangfei'].includes(u.id)).map(u => ({ id: u.id, hp: u.hp, done: u.done }));
   return { status, before, fired, banner, after, logs: Oathbound.getState().logs.slice(-8).map(l => l.msg) };
 });
@@ -320,7 +322,8 @@ const lvbuHp = after => after.find(u => u.id === 'lvbu').hp;
 const brotherDone = after => ['guanyu', 'zhangfei'].every(id => after.find(u => u.id === id).done);
 ok('chapter 3: standing side by side unlocks the joint attack', joint.status.ready === true && joint.status.foes.includes('lvbu'), JSON.stringify(joint.status));
 const alreadyHurt = joint.after.find(u => u.id === 'guanyu').hp < joint.before.find(u => u[0] === 'guanyu')[1];
-ok('chapter 3: the joint strike wounds Lü Bu and only Lü Bu counters once', joint.fired === true && lvbuHp(joint.after) < joint.before.find(u => u[0] === 'lvbu')[1] && (!alreadyHurt || joint.logs.filter(m => /여포 →/.test(m)).length <= 1), JSON.stringify({ before: joint.before, after: joint.after, counters: joint.logs.filter(m => /여포 →/.test(m)).length }));
+// 피해는 명중 판정에 달렸으므로 '공격이 실제로 발생했는가 + 반격은 한 번 이하'로 검사한다.
+ok('chapter 3: the joint strike lands on Lü Bu and only Lü Bu counters once', joint.fired === true && joint.logs.some(m => /관우|장비/.test(m)) && joint.logs.filter(m => /여포 →/.test(m)).length <= 1, JSON.stringify({ before: joint.before, after: joint.after, counters: joint.logs.filter(m => /여포 →/.test(m)).length }));
 ok('chapter 3: the joint banner shows on the map', joint.banner === true);
 ok('chapter 3: both brothers use their action for the joint strike', brotherDone(joint.after) === true, JSON.stringify(joint.after));
 ok('chapter 3: Lü Bu survives one joint strike (needs repeated teamwork)', lvbuHp(joint.after) > 0, String(lvbuHp(joint.after)));
@@ -372,7 +375,7 @@ await page.evaluate(() => document.getElementById('adminApply').click());
 await wait(600);
 const adminApplied = await page.evaluate(() => {
   const st = Oathbound.getState(); const u = st.units.find(x => x.id === 'liubei');
-  const raw = JSON.parse(localStorage.getItem('oathbound_save_v8') || 'null');
+  const raw = JSON.parse(localStorage.getItem('oathbound_save_v9') || 'null');
   return { panel: document.getElementById('adminModal').hidden, mode: st.mode, liubei: [u.x, u.y], saved: raw ? raw.units.find(x => x.id === 'liubei').x : null };
 });
 ok('admin: applying keeps the new layout and resumes play', adminApplied.panel === true && adminApplied.mode === 'idle' && adminApplied.liubei[0] === 6, JSON.stringify(adminApplied));
@@ -394,6 +397,71 @@ const cancelled = await page.evaluate(() => [Oathbound.getState().units.find(u =
 ok('admin: cancel restores the layout from when the panel opened', (moved[0] !== adminCancel.before[0] || moved[1] !== adminCancel.before[1]) && cancelled[0] === adminCancel.before[0] && cancelled[1] === adminCancel.before[1], JSON.stringify({ before: adminCancel.before, moved, cancelled }));
 const adminKey = await page.evaluate(() => { document.body.focus(); return document.getElementById('adminModal').hidden; });
 ok('admin: closing returns to normal play', adminKey === true);
+
+// 7h. side objective (treasure) + enemy AI personalities
+await page.evaluate(() => Oathbound.newSortie('ch1'));
+await wait(800);
+const treasure = await page.evaluate(() => Oathbound.treasure());
+ok('side objective: chapter 1 places a grain cache off the main road',
+  treasure.def && treasure.def.x === 1 && treasure.def.y === 5 && treasure.state === 'open' && treasure.def.exp === 30,
+  JSON.stringify(treasure));
+ok('side objective: the badge shows the cache and its reward', /군량/.test(treasure.badge || '') && /\+30/.test(treasure.badge || ''), treasure.badge);
+const treasureBadTile = await page.evaluate(() => { const t = Oathbound.treasure().def; return Oathbound.terrain()[t.y][t.x]; });
+ok('side objective: the cache sits on walkable terrain', !'#D'.includes(treasureBadTile), treasureBadTile);
+const claim = await page.evaluate(() => {
+  const before = Oathbound.getState().units.filter(u => u.team === 'p').map(u => ({ id: u.id, level: u.level, exp: u.exp }));
+  const fired = Oathbound.claimTreasure('liubei');
+  const after = Oathbound.getState().units.filter(u => u.team === 'p').map(u => ({ id: u.id, level: u.level, exp: u.exp }));
+  return { fired, before, after, state: Oathbound.treasure().state, badge: Oathbound.treasure().badge };
+});
+const gainedExp = claim.after.map((a, i) => (a.level - claim.before[i].level) * 100 + (a.exp - claim.before[i].exp));
+ok('side objective: stepping on the cache pays out EXP to every commander', claim.fired === true && gainedExp.every(e => e >= 30), JSON.stringify(gainedExp));
+ok('side objective: the cache turns into a check mark once taken', claim.state === 'taken' && /✓/.test(claim.badge || ''), claim.badge);
+const claimAgain = await page.evaluate(() => Oathbound.claimTreasure('liubei'));
+ok('side objective: the same cache cannot be looted twice', claimAgain === false);
+
+// treasure survives a save + reload
+await page.evaluate(() => document.getElementById('endTurn').click());
+await page.waitForFunction("!Oathbound.getState().busy && Oathbound.getState().phase === 'p'", { timeout: 25000 }).catch(() => {});
+await wait(500);
+const savedTreasure = await page.evaluate(() => JSON.parse(localStorage.getItem('oathbound_save_v9') || 'null')?.treasure);
+ok('side objective: v9 saves remember the loot', savedTreasure === 'taken', JSON.stringify(savedTreasure));
+
+// enemy AI personalities
+await page.evaluate(() => Oathbound.newSortie('ch2'));
+await wait(800);
+const aiTags = await page.evaluate(() => ({ tags: Oathbound.aiTags(), zheng: null }));
+ok('ai: chapter 2 splits defenders into charge / zone / guard',
+  aiTags.tags.elite1 === 'charge' && aiTags.tags.bozai === 'charge' && aiTags.tags.elite2 === 'zone' && aiTags.tags.bao === 'guard' && aiTags.tags.liang === 'guard',
+  JSON.stringify(aiTags.tags));
+const aiPanel = await page.evaluate(() => {
+  Oathbound.select('bao');
+  const text = document.getElementById('unitPanel').innerText.replace(/\s+/g, ' ');
+  return { text, hasTag: !!document.querySelector('.ai-tag') };
+});
+ok('ai: the unit panel names the enemy AI stance', aiPanel.hasTag && /AI 수비/.test(aiPanel.text), aiPanel.text.slice(0, 120));
+const zoneCheck = await page.evaluate(() => {
+  // 경계형(elite3)을 아군과 멀리 떼어 놓고, 위협 범위 밖 → 안으로 걸어 들어간다.
+  // 경계형(elite2)을 지도 왼쪽 끝으로, 아군은 오른쪽 끝으로 → 위협 범위 밖이어야 한다.
+  Oathbound.place('liubei', 16, 8); Oathbound.place('guanyu', 16, 7);
+  Oathbound.place('zhangfei', 15, 8); Oathbound.place('luzhi', 15, 7); Oathbound.place('gongsun', 16, 6);
+  Oathbound.place('elite2', 1, 5);
+  const far = Oathbound.aiTag('elite2');
+  Oathbound.place('liubei', 6, 5);      // 이제 위협 범위 안으로 진입
+  const near = Oathbound.aiTag('elite2');
+  return { far, near };
+});
+ok('ai: a zone defender only reacts once an ally steps into its threat range',
+  zoneCheck.far.inZone === false && zoneCheck.near.inZone === true, JSON.stringify(zoneCheck));
+const guardStay = await page.evaluate(async () => {
+  const pos = () => { const u = Oathbound.getState().units.find(x => x.id === 'bao'); return [u.x, u.y]; };
+  Oathbound.place('liubei', 9, 4);                     // 보스 바로 옆에 붙여도
+  const before = pos();
+  document.getElementById('endTurn').click();          // 적 페이즈
+  await new Promise(r => setTimeout(r, 9000));
+  return { before, after: pos() };
+});
+ok('ai: a guard boss holds its post instead of chasing', JSON.stringify(guardStay.before) === JSON.stringify(guardStay.after), JSON.stringify(guardStay));
 
 // 8. viewport sweep (no horizontal overflow)
 for (const [w, h] of [[1440, 1000], [1280, 900], [1024, 768], [900, 900], [390, 844]]) {

@@ -520,3 +520,21 @@ body.admin-on .unit-token.admin-selected .token-image img{filter:drop-shadow(0 0
 .guide-card.admin-guide{border-color:#e8c07a55;background:linear-gradient(150deg,#2b3122,#1c241d)}
 .guide-card.admin-guide h3{color:#f0d9a4}
 .guide-card.admin-guide kbd{padding:0 4px;border-radius:2px;background:#00000055;border:1px solid #d7d0a73d;font-size:10px}
+
+/* ---- 사이드 목표 · 보물(사이드 목표) v0.7 ---- */
+.mission-condition .side-objective{display:flex;align-items:center;gap:6px;font-size:8px;color:#9fb0c4}
+.mission-condition .side-objective>span{color:#a8bcc8;margin-left:auto;letter-spacing:.2px;font-size:9px}
+.mission-condition .side-objective.is-done>span{color:#8fbf8c}
+.condition-dot.blue{background:#7fa6c4}
+.condition-dot.done{background:#8fbf8c}
+.ai-tag{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 5px;border:1px solid #56685c;border-radius:2px;font-size:8px;font-style:normal;letter-spacing:.3px;color:#b3c4ac;background:#17261f66;vertical-align:1px}
+.ai-tag .icon{width:9px;height:9px}
+.ai-tag.ai-charge{border-color:#8a5f47;color:#e0b092;background:#3a231a55}
+.ai-tag.ai-guard{border-color:#6d6a4c;color:#d6cb9a;background:#2c2a1755}
+.ai-tag.ai-zone{border-color:#4f6470;color:#a9c4d2;background:#1a2a3055}
+.damage-number.treasure{color:#f0d88f;font-size:13px;letter-spacing:.4px;text-shadow:0 0 10px #f0d88f88}
+@media(max-width:760px){
+  .mission-condition .side-objective{font-size:7px}
+  .mission-condition .side-objective>span{font-size:7px;white-space:nowrap}
+  .ai-tag{font-size:7px;padding:1px 4px;margin-left:4px}
+}
