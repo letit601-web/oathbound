@@ -540,3 +540,144 @@ body.admin-on .unit-token.admin-selected .token-image img{filter:drop-shadow(0 0
 }
 /* 여울 범례 아이콘 — 해자와 구분되는 얕은 물 */
 .legend-ford{background:linear-gradient(135deg,#6f9a91,#a9c4b2)}
+
+/* ===================== v0.9 몰입형 전투 화면 (파이어엠블렘/트라이앵글 스트래티지식) =====================
+   데스크톱(≥1001px)에서는 지도가 화면을 채우고, 상하단 HUD는 지도 위에 떠 있는 반투명 카드로 표시한다.
+   우측에 늘어선 개별 패널들을 걷어내고: 턴/목표는 상단 모서리, 유닛 정보는 선택 시에만,
+   로스터와 턴 종료는 하단 한 줄로 합친다. (모바일·태블릿 레이아웃은 그대로) */
+@media(min-width:1001px){
+  /* ---- 1. 크롬 슬림화: 헤더 54px, 아이콘 전용 사이드 레일 56px ---- */
+  .app-header{height:54px;padding:0 18px 0 15px;gap:22px}
+  .brand img{width:25px;height:31px}
+  .brand>span{font-size:18px;letter-spacing:1.5px}
+  .brand small{display:none}
+  .header-divider{height:20px}
+  .breadcrumbs{font-size:10px;gap:13px}
+  .saved-state{font-size:9px}
+  .commander-avatar{width:28px;height:28px;font-size:16px}
+  .header-credits{display:inline-flex;align-items:center;gap:5px;font-size:9px;color:#7d8c85;padding:5px 9px;border:1px solid #34403e;border-radius:3px;letter-spacing:.3px}
+  .header-credits:hover{color:#d1bd88;border-color:#887d5c;background:#ffffff08}
+  .side-nav{width:56px;top:54px;padding:14px 0 12px}
+  .nav-item{width:46px;height:47px;gap:0}
+  .nav-item span{display:none}
+  .nav-item .icon{height:20px;width:20px}
+  .nav-item.active:before{left:-5px;top:11px;bottom:11px}
+  .nav-version{font-size:7px;letter-spacing:.5px}
+  .app-main{margin-left:56px;height:calc(100vh - 54px);min-height:0;padding:0;max-width:none;overflow:hidden}
+  .toast{left:calc(50% + 28px);bottom:124px}
+  .app-footer{display:none}
+
+  /* ---- 2. 챕터 헤더를 한 줄 스트립으로 ---- */
+  .chapter-heading{height:44px;min-height:0;margin:0;padding:0 16px;gap:14px;border-bottom:1px solid var(--line-soft);background:#141d20}
+  .chapter-number{width:auto;align-self:center;flex-direction:row;align-items:baseline;gap:8px;border:0;padding:0;font-size:23px;letter-spacing:0}
+  .chapter-number span{margin:0;font-size:7px;letter-spacing:1.2px}
+  .chapter-heading-copy>.eyebrow,.chapter-heading-copy>p{display:none}
+  .chapter-heading h1{font-size:17px;letter-spacing:0;gap:0}
+  .heading-actions{gap:7px;padding:0}
+  .subtle-button{padding:6px 10px;font-size:9px;gap:6px;border-color:#3a463e}
+  .subtle-button>.icon{width:13px;height:13px}
+  .weather{display:none}
+
+  /* ---- 3. 지도가 화면을 꽉 채운다 (topbar·footer는 지도 위 오버레이) ---- */
+  .battlefield-layout{display:block;position:relative;gap:0}
+  .battlefield-column{position:absolute;inset:0;display:block;gap:0}
+  .map-frame{position:absolute;inset:0;border:0;border-radius:0;box-shadow:none}
+  .map-stage{position:absolute;inset:0}
+  .map-topbar{position:absolute;top:0;left:0;right:0;height:36px;background:linear-gradient(180deg,rgba(12,21,19,.94) 0%,rgba(12,21,19,.66) 60%,rgba(12,21,19,0) 100%);border:0;padding:0 16px;z-index:9;pointer-events:none}
+  .map-topbar-right{display:none}
+  .map-location{font-size:10px;gap:9px}
+  .map-toggle-group{top:7px;right:14px;z-index:14}
+  .north-compass{display:none}
+  .terrain-legend{left:50%;transform:translateX(-50%);bottom:84px;z-index:8;pointer-events:none;gap:12px;padding:6px 10px}
+  .map-focus-button{bottom:84px;right:16px;z-index:10}
+  .map-footer{position:absolute;left:0;right:0;bottom:84px;height:auto;background:transparent;border:0;padding:0 56px 0 16px;z-index:9;pointer-events:none;gap:10px}
+  .terrain-detail{pointer-events:auto;background:rgba(13,23,21,.9);border:1px solid #34403e;border-radius:3px;padding:6px 10px;backdrop-filter:blur(5px)}
+  .zoom-controls{pointer-events:auto;background:rgba(13,23,21,.9);border:1px solid #34403e;border-radius:3px;padding:5px 8px;backdrop-filter:blur(5px)}
+
+  /* ---- 4. 하단 한 줄 HUD: 출전 장수 로스터 | 턴 종료 ---- */
+  .party-section{position:absolute;left:0;right:316px;bottom:0;height:74px;margin:0;padding:7px 14px;display:flex;align-items:center;gap:13px;background:linear-gradient(0deg,rgba(9,16,15,.97),rgba(10,17,18,.86));border-top:1px solid rgba(43,54,54,.55);backdrop-filter:blur(7px);z-index:12}
+  .party-heading{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;margin:0;width:100px;flex-shrink:0}
+  .party-heading h2{font-size:10px;gap:6px;white-space:nowrap}
+  .party-heading h2>span{font-size:9px}
+  .party-heading>div{font-size:8px;white-space:nowrap}
+  .party-hint{display:none}
+  .party-roster{display:flex;gap:7px;flex:1;min-width:0}
+  .party-card{height:58px;flex:1;min-width:0;gap:6px;padding:5px 6px}
+  .party-avatar{width:28px;height:38px}
+  .party-card-role{display:none}
+  .party-card-name{font-size:10px;gap:3px;overflow:hidden}
+  .party-card-lv{font-size:8px}
+  .party-mini-hp{margin-top:4px;font-size:10px;gap:4px}
+  .party-mini-hp>.mini-bar{width:14px}
+  .command-bottom{position:absolute;right:0;bottom:0;width:316px;height:74px;margin:0;padding:8px 14px;display:flex;flex-direction:column;justify-content:center;gap:5px;background:linear-gradient(0deg,rgba(9,16,15,.97),rgba(10,17,18,.86));border-top:1px solid rgba(43,54,54,.55);border-left:1px solid rgba(43,54,54,.4);backdrop-filter:blur(7px);z-index:12}
+  .turn-hint{display:none}
+  .end-turn-button{height:36px;font-size:11px;gap:9px;padding:0 12px}
+  .battle-log-button{margin-top:0;font-size:8px;padding:0}
+  .battle-log-button>span{max-width:150px;font-size:7px}
+
+  /* ---- 5. 지휘 패널 = 지도 위 HUD ---- */
+  .command-panel{position:absolute;inset:0;display:block;gap:0;pointer-events:none;z-index:13}
+  .turn-status{position:absolute;top:44px;left:16px;min-height:0;padding:7px 13px;gap:12px;border:1px solid #34403e;border-radius:4px;background:rgba(13,23,21,.9);backdrop-filter:blur(6px);pointer-events:none}
+  .turn-number{padding-right:12px;gap:7px}
+  .turn-number>strong{font-size:25px}
+  .turn-number>span{font-size:8px}
+  .phase-status{gap:4px}
+  .phase-status>span{font-size:7px}
+  .phase-status>strong{font-size:10px}
+  .turn-sigil{width:17px!important;height:17px!important;opacity:.4}
+  .mission-panel{position:absolute;top:44px;right:14px;width:264px;padding:10px 12px;background:rgba(13,23,21,.9);border-color:#34403e;border-radius:4px;backdrop-filter:blur(6px);pointer-events:none}
+  .mission-panel .panel-heading h2{font-size:10px}
+  .mission-panel .small-caps{display:none}
+  .mission-panel .primary-objective{margin-top:6px;gap:8px}
+  .mission-panel .objective-diamond{width:23px;height:23px}
+  .mission-panel .primary-objective strong{font-size:11px}
+  .mission-panel .primary-objective p{font-size:8px;margin-top:3px}
+  .mission-panel .mission-condition{margin-top:7px;padding-top:7px;gap:4px}
+  .mission-panel .mission-condition>span{font-size:8px}
+  .mission-panel .mission-condition>span>span{font-size:8px}
+
+  /* ---- 6. 유닛 정보: 선택 시에만 (열람=우하단 컴팩트, 타게팅=상단 중앙 바로) ---- */
+  .unit-panel{position:absolute;right:14px;bottom:124px;width:338px;min-height:0;flex:none;background:rgba(13,23,21,.93);border:1px solid #4a5140;border-radius:5px;backdrop-filter:blur(7px);box-shadow:0 12px 34px rgba(0,0,0,.4);pointer-events:none}
+  .unit-panel button{pointer-events:auto}
+  .unit-panel:empty,.unit-panel.is-hidden{display:none}
+  .unit-panel.is-browse{display:flex;flex-direction:row;flex-wrap:wrap;align-items:stretch;padding:0}
+  .unit-panel.is-browse .unit-card-art{width:88px;height:auto;min-height:0;max-height:none;flex:none}
+  .unit-panel.is-browse .unit-card-art>img{height:100%;width:100%;right:0;top:0;object-fit:cover;object-position:50% 12%}
+  .unit-panel.is-browse .unit-card-copy{left:8px;top:7px;right:6px}
+  .unit-panel.is-browse .unit-affiliation{display:none}
+  .unit-panel.is-browse .unit-card-name{margin-top:0;flex-direction:column;align-items:flex-start;gap:0}
+  .unit-panel.is-browse .unit-card-name>h3{font-size:15px}
+  .unit-panel.is-browse .unit-card-name>span{display:none}
+  .unit-panel.is-browse .unit-role{display:none}
+  .unit-panel.is-browse .unit-level{margin-top:2px;font-size:9px}
+  .unit-panel.is-browse .unit-health{flex:1;min-width:0;padding:8px 9px 0}
+  .unit-panel.is-browse .unit-health-label{white-space:nowrap;font-size:8px}
+  .unit-panel.is-browse .unit-health-label>strong{font-size:12px}
+  .unit-panel.is-browse .unit-health-label>span>span{display:none}
+  .unit-panel.is-browse .unit-health .exp-row{margin-top:4px}
+  .unit-panel.is-browse .unit-stats{flex:0 0 auto;padding:8px 5px;grid-template-columns:repeat(4,auto);align-content:center}
+  .unit-panel.is-browse .unit-stat{gap:3px;padding:0 6px;border:0;border-left:1px solid #354b38}
+  .unit-panel.is-browse .unit-stat:first-child{border-left:0}
+  .unit-panel.is-browse .unit-stat>span{font-size:7px}
+  .unit-panel.is-browse .unit-stat>b{font-size:15px}
+  .unit-panel.is-browse .unit-stat .icon{width:9px;height:9px}
+  .unit-panel.is-browse .unit-state-line{flex:0 0 100%;padding:5px 10px;font-size:8px;background:rgba(20,41,29,.35);border-top:1px solid rgba(52,74,56,.55)}
+  .unit-panel.is-browse .forecast,.unit-panel.is-browse .unit-actions,.unit-panel.is-browse .action-prompt{display:none}
+  .unit-panel.is-targeting{top:8px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:auto;max-width:min(620px,calc(100% - 600px));min-height:0;flex-direction:row;align-items:stretch;padding:0}
+  .unit-panel.is-targeting .unit-card-art,.unit-panel.is-targeting .unit-health,.unit-panel.is-targeting .unit-stats,.unit-panel.is-targeting .unit-state-line{display:none}
+  .unit-panel.is-targeting .forecast{flex:1;min-width:0;border:0;background:none;padding:8px 11px}
+  .unit-panel.is-targeting .forecast-hint{display:none}
+  .unit-panel.is-targeting .action-prompt{flex:1;align-self:center;padding:8px 14px;border:0;background:none;text-align:left;font-size:10px;color:#cfbf91}
+  .unit-panel.is-targeting .unit-actions{flex:0 0 auto;flex-direction:column;justify-content:center;border:0;background:none;padding:8px;gap:6px}
+  .unit-panel.is-targeting .action-button{padding:7px 13px;font-size:10px;white-space:nowrap}
+}
+@media(max-height:850px) and (min-width:1001px){
+  .unit-panel.is-browse .unit-state-line{display:none}
+  .unit-panel.is-browse .unit-health .exp-row{display:none}
+}
+@media(max-width:1250px) and (min-width:1001px){
+  .mission-panel{width:240px}
+  .party-heading{width:86px}
+  .party-mini-hp>.mini-bar{display:none}
+  .party-card{gap:5px}
+}
