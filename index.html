@@ -435,6 +435,49 @@ function buildMap(index){
   }
   map.push(row);
  }
+
+ const paint=(x,y,t,h)=>{
+  if(x>=0&&x<N&&y>=0&&y<N){
+   map[y][x].t=t;
+   if(h!==undefined)map[y][x].h=h;
+  }
+ };
+
+ if(index===0){
+  // Forest: tree belts create two flanking lanes around a rocky choke.
+  for(let y=3;y<=8;y++){
+   if(y!==5)paint(1,y,"forest");
+   if(y!==6)paint(10,y,"forest");
+  }
+  paint(5,4,"stone",3); paint(5,5,"stone",3);
+  paint(6,6,"stone",3); paint(6,7,"stone",3);
+  paint(2,5,"fort",3); paint(9,6,"fort",3);
+  paint(3,6,"road",2); paint(8,5,"road",2);
+ }
+
+ if(index===1){
+  // Mountain gate: broken ridges channel movement through two narrow passes.
+  for(const y of [4,5,7,8])paint(2,y,"stone",Math.min(5,3+Math.floor(y/4)));
+  for(const y of [4,6,7,8])paint(11,y,"stone",Math.min(5,3+Math.floor(y/4)));
+  paint(3,5,"stone",4); paint(10,7,"stone",4);
+  paint(4,4,"fort",4); paint(9,8,"fort",4);
+  paint(5,6,"road",3); paint(8,6,"road",3);
+  paint(4,7,"forest",3); paint(9,5,"forest",3);
+ }
+
+ if(index===2){
+  // River front: flooded side channels leave two guarded bridge crossings.
+  for(let y=5;y<=9;y++){
+   paint(4,y,"water",0);
+   paint(12,y,"water",0);
+  }
+  paint(5,7,"bridge",1); paint(6,7,"bridge",1);
+  paint(10,7,"bridge",1); paint(11,7,"bridge",1);
+  paint(5,6,"fort",4); paint(10,6,"fort",4);
+  paint(6,9,"fort",3); paint(10,9,"fort",3);
+  paint(3,5,"forest",3); paint(13,9,"forest",3);
+  paint(7,5,"road",3); paint(9,9,"road",3);
+ }
 }
 
 function createArmy(){
@@ -31075,7 +31118,7 @@ console.log(
         return;
     }
 
-    const VERSION = "0.4.8";
+    const VERSION = "0.4.8.1";
 
     const PREFIX = "AshCrown.ChapterSave.v1.";
 
@@ -34026,7 +34069,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.8";
+        "잿빛 왕관 · V0.4.8.1";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -34039,7 +34082,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.8"
+                "V0.4.8.1"
             );
     }
 
@@ -34049,7 +34092,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.8 CHAPTER ENEMY ROSTERS"
+        "[Ash Crown] V0.4.8.1 TERRAIN REDESIGN"
     );
 
 })();
