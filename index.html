@@ -31118,7 +31118,7 @@ console.log(
         return;
     }
 
-    const VERSION = "0.4.8.1";
+    const VERSION = "0.4.9";
 
     const PREFIX = "AshCrown.ChapterSave.v1.";
 
@@ -33635,7 +33635,7 @@ console.log(
             validateSave(original);
             const data = deep(original);
             const version = String(data.version || "0.4.6");
-            if (!/^0\.4\.(?:6(?:\.\d+)?|7(?:\.\d+)?|8(?:\.\d+)?)$/.test(version)) {
+            if (!/^0\.4\.(?:6(?:\.\d+)?|7(?:\.\d+)?|8(?:\.\d+)?|9(?:\.\d+)?)$/.test(version)) {
                 throw new Error(`지원하지 않는 저장 버전(${version})입니다.`);
             }
             // v0.4.6.x share schema format 1; normalize metadata on import.
@@ -34046,6 +34046,24 @@ console.log(
             showSlots(false);
         },
 
+        continueCampaign() {
+
+            if (!canManage()) return false;
+            const data = readSlot("auto");
+            if (!data) return false;
+            if (data.campaignComplete) {
+                message("준비된 챕터를 모두 완료한 자동 저장입니다.");
+                return false;
+            }
+            return startChapter(data.nextChapter, data);
+        },
+
+        startNewCampaign() {
+
+            if (!canManage()) return false;
+            return startChapter(0, null);
+        },
+
         openSave() {
 
             if (!completed) return;
@@ -34069,7 +34087,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.8.1";
+        "잿빛 왕관 · V0.4.9";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -34082,7 +34100,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.8.1"
+                "V0.4.9"
             );
     }
 
@@ -34092,12 +34110,200 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.8.1 TERRAIN REDESIGN"
+        "[Ash Crown] V0.4.9 TITLE AND BATTLE MENU"
     );
 
 })();
 </script>
 
+<!-- ASH CROWN V0.4.9 TITLE + BATTLE MENUS -->
+<script>
+(() => {
+    "use strict";
+
+    const api = window.AshChapter46;
+    if (!api) return;
+    const menu = document.createElement("dialog");
+    menu.id = "ac49Menu";
+    document.body.appendChild(menu);
+    let screen = "title";
+    let returningToBattle = false;
+    let settingsOrigin = "title";
+
+    const style = document.createElement("style");
+    style.textContent = `
+        #ac49Menu{width:min(680px,94vw);max-height:90vh;overflow:auto;padding:0;border:1px solid #b89a62;border-radius:12px;background:radial-gradient(ellipse at top,#304860,#111d2c 70%);color:#dce6f1;box-shadow:0 18px 60px #000b}
+        #ac49Menu::backdrop{background:#030811d9;backdrop-filter:blur(4px)}
+        #ac49Menu .ac49Inner{padding:clamp(20px,5vw,42px)}
+        #ac49Menu h1{margin:0;text-align:center;color:#f0d296;font-size:clamp(27px,6vw,42px);letter-spacing:5px}
+        #ac49Menu .ac49Sub{text-align:center;color:#9fb2c7;margin:9px 0 24px;letter-spacing:2px}
+        #ac49Menu .ac49Actions{display:grid;gap:10px;max-width:380px;margin:18px auto}
+        #ac49Menu button,#ac49Menu select{border:1px solid #657890;border-radius:6px;background:linear-gradient(#344c66,#203349);color:#e3ebf5;padding:12px;font:inherit;cursor:pointer}
+        #ac49Menu button:hover:not(:disabled){border-color:#e6c58a;color:#ffe2a4}
+        #ac49Menu button:disabled{opacity:.4;cursor:default}
+        #ac49Menu .ac49Primary{border-color:#b2945b;color:#f4d491}
+        #ac49Menu .ac49Card{padding:14px;margin:12px 0;background:#0d1826b8;border:1px solid #40536a;border-radius:8px;line-height:1.8}
+        #ac49Menu .ac49Rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+        #ac49Menu .ac49Row{padding:8px;border:1px solid #384b60;border-radius:5px;background:#132235}
+        #ac49Menu .ac49Hint{text-align:center;color:#9bacc0;font-size:12px;margin-top:18px}
+        #ac49Menu .ac49Version{text-align:center;color:#8ea4bb;font-size:11px;margin-top:20px}
+    `;
+    document.head.appendChild(style);
+
+    const saveSettings = () => {
+        try { return JSON.parse(localStorage.getItem("AshCrown.settings.v1") || "{}"); }
+        catch { return {}; }
+    };
+    function applySettings(settings) {
+        const modeSelect = document.getElementById("style");
+        if (modeSelect && ["map","duel"].includes(settings.battleStyle)) modeSelect.value = settings.battleStyle;
+        if (Number.isFinite(Number(settings.zoom))) {
+            zoom = Math.max(.5, Math.min(3, Number(settings.zoom)));
+            if (typeof draw === "function") draw();
+        }
+        try { localStorage.setItem("AshCrown.settings.v1", JSON.stringify(settings)); } catch {}
+    }
+    applySettings(saveSettings());
+
+    function showTitle() {
+        screen = "title";
+        menu.innerHTML = `
+            <div class="ac49Inner">
+                <h1>♛ 잿빛 왕관</h1>
+                <div class="ac49Sub">CROWN OF ASHES · TACTICAL SRPG</div>
+                <div class="ac49Card">전술적 선택이 동료들의 운명을 바꾸는 판타지 전략 RPG</div>
+                <div class="ac49Actions">
+                    ${returningToBattle ? '<button data-ac49="resume">전투로 돌아가기</button>' : ""}
+                    <button class="ac49Primary" data-ac49="new">새 게임</button>
+                    <button data-ac49="continue" ${api.getSaveInfo("auto") ? "" : "disabled"}>이어하기 · 자동 저장</button>
+                    <button data-ac49="load">불러오기</button>
+                    <button data-ac49="settings">환경 설정</button>
+                </div>
+                <div class="ac49Hint">전투 중 ESC 또는 아래 메뉴 버튼으로 전투 메뉴를 엽니다.</div>
+                <div class="ac49Version">V0.4.9 · Chapter Edition</div>
+            </div>`;
+        if (!menu.open) menu.showModal();
+    }
+
+    function showBattleMenu(view="main") {
+        screen = "battle";
+        if (view === "party") {
+            const party = units.filter(u => u.team === 0).map(u =>
+                `<div class="ac49Row"><b>${String(u.name).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}</b><br>Lv.${u.level || 1} · HP ${u.hp}/${u.maxHp}<br>${u.hp > 0 ? "전투 가능" : "전사"}</div>`
+            ).join("");
+            menu.innerHTML = `<div class="ac49Inner"><h1>부대 정보</h1><div class="ac49Rows">${party}</div><div class="ac49Actions"><button data-ac49="back">뒤로</button></div></div>`;
+            return;
+        }
+        const foes = units.filter(u => u.team === 1 && u.hp > 0).length;
+        const allies = units.filter(u => u.team === 0 && u.hp > 0).length;
+        const completed = Boolean(api.getState().completed);
+        menu.innerHTML = `<div class="ac49Inner">
+            <h1>전투 메뉴</h1><div class="ac49Sub">ESC · PAUSE</div>
+            <div class="ac49Card"><b>전투 목표</b><br>레온 생존 · 적군 전멸<br>현재 생존: 아군 ${allies}명 / 적군 ${foes}명</div>
+            <div class="ac49Actions">
+                <button data-ac49="party">부대 정보</button>
+                <button data-ac49="save" ${completed ? "" : "disabled"}>챕터 저장</button>
+                <button data-ac49="load">저장 불러오기</button>
+                <button data-ac49="retry">현재 전투 재도전</button>
+                <button data-ac49="title">타이틀로 돌아가기</button>
+                <button data-ac49="close">전투로 돌아가기</button>
+            </div></div>`;
+        if (!menu.open) menu.showModal();
+    }
+
+    function openSettings(from="title") {
+        settingsOrigin = from;
+        screen = "settings";
+        const saved = saveSettings();
+        const mode = document.getElementById("style")?.value || saved.battleStyle || "map";
+        const currentZoom = Number.isFinite(Number(zoom)) ? Number(zoom) : 1;
+        menu.innerHTML = `<div class="ac49Inner"><h1>환경 설정</h1>
+            <div class="ac49Card">전투 연출<select id="ac49BattleStyle"><option value="map">맵 전투</option><option value="duel">별도 전투 화면</option></select></div>
+            <div class="ac49Card">기본 카메라 확대<select id="ac49Zoom"><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></div>
+            <div class="ac49Actions"><button class="ac49Primary" data-ac49="settingsApply">적용</button><button data-ac49="${from === "battle" ? "back" : "settingsBack"}">돌아가기</button></div></div>`;
+        menu.querySelector("#ac49BattleStyle").value = mode;
+        menu.querySelector("#ac49Zoom").value = String([.75,1,1.25,1.5].includes(currentZoom) ? currentZoom : 1);
+    }
+
+    function openLoad(from) {
+        returningToBattle = from === "battle";
+        menu.close();
+        api.openLoad();
+    }
+
+    menu.addEventListener("click", event => {
+        const button = event.target.closest("[data-ac49]");
+        if (!button || button.disabled) return;
+        const action = button.dataset.ac49;
+        if (action === "new") {
+            if (!confirm("새 캠페인을 시작할까요? 진행 중인 전투는 사라지며, 저장 슬롯은 유지됩니다.")) return;
+            returningToBattle = false;
+            menu.close();
+            api.startNewCampaign();
+        } else if (action === "continue") {
+            returningToBattle = false;
+            menu.close();
+            try { api.continueCampaign(); } catch (error) { alert("자동 저장을 불러오지 못했습니다.\n" + error.message); showTitle(); }
+        } else if (action === "load") {
+            openLoad(screen);
+        } else if (action === "settings") {
+            openSettings(screen);
+        } else if (action === "settingsApply") {
+            const settings = {
+                battleStyle: menu.querySelector("#ac49BattleStyle").value,
+                zoom: Number(menu.querySelector("#ac49Zoom").value)
+            };
+            applySettings(settings);
+            settingsOrigin === "battle" ? showBattleMenu() : showTitle();
+        } else if (action === "settingsBack") {
+            settingsOrigin === "battle" ? showBattleMenu() : showTitle();
+        } else if (action === "party") {
+            showBattleMenu("party");
+        } else if (action === "back") {
+            showBattleMenu();
+        } else if (action === "save") {
+            menu.close(); api.openSave();
+        } else if (action === "retry") {
+            menu.close(); api.retry();
+        } else if (action === "title") {
+            if (!confirm("타이틀로 돌아갈까요? 현재 전투 진행은 저장되지 않으며, 이어하기는 마지막 챕터 저장부터 시작합니다.")) return;
+            returningToBattle = true;
+            showTitle();
+        } else if (action === "resume" || action === "close") {
+            menu.close();
+        }
+    });
+
+    menu.addEventListener("cancel", event => {
+        event.preventDefault();
+        if (screen === "battle") menu.close();
+    });
+
+    const menuButton = document.createElement("button");
+    menuButton.id = "ac49BattleMenuButton";
+    menuButton.type = "button";
+    menuButton.textContent = "전투 메뉴 · ESC";
+    menuButton.onclick = () => {
+        if ((phase === "player" || phase === "ended") && !document.querySelector("dialog[open]")) showBattleMenu();
+    };
+    document.getElementById("fullscreen")?.after(menuButton);
+
+    window.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        if (menu.open) {
+            event.preventDefault(); event.stopImmediatePropagation();
+            if (screen === "battle") menu.close();
+            return;
+        }
+        if ((phase === "player" || phase === "ended") && !document.querySelector("dialog[open]")) {
+            event.preventDefault(); event.stopImmediatePropagation(); showBattleMenu();
+        }
+    }, true);
+
+    showTitle();
+})();
+</script>
+<!-- END OF ASH CROWN V0.4.9 -->
 <!-- END OF ASH CROWN V0.4.6 CHAPTER EDITION -->
 </body>
 </html>
