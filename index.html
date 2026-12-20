@@ -440,30 +440,59 @@ function buildMap(index){
 function createArmy(){
  const o=(N-12)/2;
  const a=N-12;
+ const chapter=clamp(Number(currentMap)||0,0,2);
 
- units=[
- createUnit(1,"레온","변경검사",0,5+o,10+a,
-  38,15,6,15,5,2,"sword",1,95,12),
- createUnit(2,"서린","왕실 궁수",0,4+o,8+a,
-  28,14,3,19,5,2,"bow",3,98,15),
- createUnit(3,"엘리시아","사제",0,6+o,9+a,
-  25,11,3,13,5,1,"staff",2,98,5),
- createUnit(4,"로웬","창병",0,3+o,9+a,
-  32,13,5,12,5,2,"spear",1,95,7),
- createUnit(5,"에릭","방패병",0,7+o,8+a,
-  42,12,9,9,4,1,"shield",1,92,5),
-
- createUnit(6,"카르만","제국기사",1,5+o,1,
-  39,16,7,14,5,2,"sword",1,95,6),
- createUnit(7,"제국 도끼병","도끼병",1,3+o,2,
-  29,14,4,13,5,2,"axe",1,90,3),
- createUnit(8,"제국 창병","창병",1,8+o,2,
-  30,13,5,11,5,2,"spear",1,92,3),
- createUnit(9,"제국 궁병","궁병",1,6+o,1,
-  25,12,3,16,5,2,"bow",3,95,4),
- createUnit(10,"제국 중갑병","중갑병",1,5+o,3,
-  36,12,8,9,4,1,"shield",1,90,2)
+ const allies=[
+  createUnit(1,"레온","변경검사",0,5+o,10+a,
+   38,15,6,15,5,2,"sword",1,95,12),
+  createUnit(2,"서린","왕실 궁수",0,4+o,8+a,
+   28,14,3,19,5,2,"bow",3,98,15),
+  createUnit(3,"엘리시아","사제",0,6+o,9+a,
+   25,11,3,13,5,1,"staff",2,98,5),
+  createUnit(4,"로웬","창병",0,3+o,9+a,
+   32,13,5,12,5,2,"spear",1,95,7),
+  createUnit(5,"에릭","방패병",0,7+o,8+a,
+   42,12,9,9,4,1,"shield",1,92,5)
  ];
+
+ // Chapter-specific commanders, troops, levels, and deployment.
+ const rosters=[
+  [
+   [6,"카르만","제국기사",5+o,1,39,16,7,14,5,2,"sword",1,95,6,true],
+   [7,"제국 도끼병","도끼병",3+o,2,29,14,4,13,5,2,"axe",1,90,3],
+   [8,"제국 창병","창병",8+o,2,30,13,5,11,5,2,"spear",1,92,3],
+   [9,"제국 궁병","궁병",6+o,1,25,12,3,16,5,2,"bow",3,95,4],
+   [10,"제국 중갑병","중갑병",5+o,3,36,12,8,9,4,1,"shield",1,90,2]
+  ],
+  [
+   [6,"그렌","산악 수문장",6,1,46,17,8,14,5,2,"sword",1,95,5,true],
+   [7,"산악 도끼병","도끼병",4,2,33,15,5,13,5,2,"axe",1,90,3],
+   [8,"산악 창병","창병",8,2,34,14,6,12,5,2,"spear",1,92,3],
+   [9,"고지 궁수","궁병",10,1,28,13,4,17,5,2,"bow",3,95,4],
+   [10,"산악 방패병","중갑병",6,3,41,13,9,10,4,1,"shield",1,90,2],
+   [11,"산악 척후병","척후병",9,3,30,15,4,18,6,2,"sword",1,94,5]
+  ],
+  [
+   [6,"하이델","강변 사령관",8,1,52,19,8,16,5,2,"spear",1,96,5,true],
+   [7,"강변 도끼병","도끼병",5,2,37,17,5,14,5,2,"axe",1,91,3],
+   [8,"강변 창병","창병",10,2,38,16,6,13,5,2,"spear",1,93,3],
+   [9,"강변 궁수","궁병",7,1,31,15,4,18,5,2,"bow",3,96,4],
+   [10,"제국 중갑대장","중갑병",8,3,47,15,10,11,4,1,"shield",1,91,2],
+   [11,"강변 정찰병","척후병",11,3,34,17,5,19,6,2,"sword",1,95,4],
+   [12,"강노병","노병",5,4,32,16,4,14,4,2,"bow",3,94,3]
+  ]
+ ];
+
+ const enemies=rosters[chapter].map(row=>{
+  const [id,name,job,x,y,hp,atk,def,spd,mov,jmp,weapon,range,hit,crit,boss]=row;
+  const enemy=createUnit(id,name,job,1,x+o,y,hp,atk,def,spd,mov,jmp,weapon,range,hit,crit);
+  enemy.level=chapter+1;
+  enemy.chapterLevel=chapter+1;
+  if(boss)enemy.boss=true;
+  return enemy;
+ });
+
+ units=[...allies,...enemies];
 
  for(const u of units){
   const t=cell(u.x,u.y);
@@ -873,7 +902,9 @@ function hero(c,u,x,y,s=1,facing=0){
  ["#74333c","#c85c57","#785137","#d49e63"],
  ["#753b3e","#b96654","#604232","#bf935d"],
  ["#633345","#ad5755","#42313a","#c48d52"],
- ["#494650","#8d8c9c","#655967","#dfa85e"]
+ ["#494650","#8d8c9c","#655967","#dfa85e"],
+ ["#3c5265","#7ea0b5","#9a7151","#d1ad65"],
+ ["#354f69","#698f9f","#46323b","#d9bb7a"]
  ];
 
  const [dark,light,hair,gold]=palette[u.id];
@@ -1978,6 +2009,7 @@ function initialize(){
  if(duelResolve)duelResolve();
 
  const index=Number($("maps").value);
+ currentMap=index;
 
  seed=(Math.random()*4294967296)>>>0;
 
@@ -31043,7 +31075,7 @@ console.log(
         return;
     }
 
-    const VERSION = "0.4.7.1";
+    const VERSION = "0.4.8";
 
     const PREFIX = "AshCrown.ChapterSave.v1.";
 
@@ -33560,7 +33592,7 @@ console.log(
             validateSave(original);
             const data = deep(original);
             const version = String(data.version || "0.4.6");
-            if (!/^0\.4\.(?:6(?:\.\d+)?|7(?:\.\d+)?)$/.test(version)) {
+            if (!/^0\.4\.(?:6(?:\.\d+)?|7(?:\.\d+)?|8(?:\.\d+)?)$/.test(version)) {
                 throw new Error(`지원하지 않는 저장 버전(${version})입니다.`);
             }
             // v0.4.6.x share schema format 1; normalize metadata on import.
@@ -33994,7 +34026,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.7.1";
+        "잿빛 왕관 · V0.4.8";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -34007,7 +34039,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.7.1"
+                "V0.4.8"
             );
     }
 
@@ -34017,7 +34049,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.7.1 MEMORIAL ROSTER"
+        "[Ash Crown] V0.4.8 CHAPTER ENEMY ROSTERS"
     );
 
 })();
