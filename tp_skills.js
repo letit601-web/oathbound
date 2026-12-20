@@ -15,6 +15,7 @@
   let baseStartTurn = startTurn;
   let baseCreateArmy = createArmy;
   let resolving = false;
+  let skillTrayOpen = false;
 
   function unitSkills(u) { return SKILLS[u?.id] || []; }
   function skillValid(u, v, skill) {
@@ -35,7 +36,8 @@
     tray = document.createElement("div");
     tray.id = "tpSkillTray";
     tray.style.cssText = "grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px";
-    actions.after(tray);
+    const tab = document.getElementById("skillsTab");
+    if (tab) tab.after(tray); else actions.appendChild(tray);
     return tray;
   }
   function paintTP() {
@@ -55,9 +57,15 @@
     if (healButton && u?.weapon === "staff") healButton.disabled = phase !== "player" || (u.tp ?? 0) < 1;
     const tray = ensureTray();
     if (!tray) return;
+    tray.style.display = skillTrayOpen ? "grid" : "none";
+    const skillTab = document.getElementById("skillsTab");
+    if (skillTab) {
+      skillTab.disabled = phase !== "player" || unitSkills(u).length === 0;
+      skillTab.classList.toggle("active", skillTrayOpen);
+      skillTab.setAttribute("aria-expanded", String(skillTrayOpen));
+    }
     tray.innerHTML = "";
     for (const skill of unitSkills(u)) {
-      if (skill.id === "heal") continue; // The existing heal command is the single-target TP skill.
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = `${skill.name} · TP ${skill.cost}`;
@@ -179,22 +187,21 @@
     return originalSetMode(next);
   };
 
-  // Replace the old free basic-heal command: healing is now the TP-1 single-target skill.
+  // The old direct heal command is replaced by the one-target TP heal in the Skills tab.
   const healButton = document.getElementById("heal");
-  healButton.textContent = "치유 스킬";
-  healButton.title = "단일 치유 · TP 1";
-  healButton.onclick = () => {
-    const skill = unitSkills(active()).find(s => s.id === "heal");
-    if (skill && active().tp >= skill.cost) {
-      selectedSkill = skill;
-      mode = "skill";
-      target = null;
-      render();
-    }
+  if (healButton) healButton.style.display = "none";
+  const skillTab = document.getElementById("skillsTab");
+  if (skillTab) skillTab.onclick = () => {
+    if (phase !== "player") return;
+    skillTrayOpen = !skillTrayOpen;
+    selectedSkill = null;
+    if (mode === "skill") mode = "move";
+    target = null;
+    render();
   };
 
   const style = document.createElement("style");
-  style.textContent = ".tp-meter{letter-spacing:.3px} #tpSkillTray button{font-size:11px;padding:8px 5px} #tpSkillTray button.active{background:#765b2d;border-color:#e8bd6a}";
+  style.textContent = ".tp-meter{letter-spacing:.3px} #skillsTab{grid-column:1/-1} #tpSkillTray{grid-column:1/-1} #tpSkillTray button{font-size:11px;padding:8px 5px} #tpSkillTray button.active{background:#765b2d;border-color:#e8bd6a}";
   document.head.appendChild(style);
   render();
 })();
