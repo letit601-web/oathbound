@@ -31043,7 +31043,7 @@ console.log(
         return;
     }
 
-    const VERSION = "0.4.7";
+    const VERSION = "0.4.7.1";
 
     const PREFIX = "AshCrown.ChapterSave.v1.";
 
@@ -31235,6 +31235,14 @@ console.log(
        04. 챕터 클리어 데이터 생성
     ===================================================== */
 
+    const LAST_WORDS = {
+        1: "모두의 앞길을… 부탁한다.",
+        2: "화살은 다 썼어. 다음은 네가 쏴.",
+        3: "아직… 구해야 할 사람이…",
+        4: "진형을… 무너지게 두지 마.",
+        5: "뒤는… 맡겼다."
+    };
+
     function buildClearData() {
 
         if (!victory()) {
@@ -31306,6 +31314,17 @@ console.log(
                     growthHistory
                 };
 
+                const deathRecord = alive ? null : {
+                    chapter,
+                    name: unit.name,
+                    job: unit.job,
+                    level: unit.level,
+                    stats: growthData(unit),
+                    lifetimeStats: deep(lifetimeStats),
+                    lastWords: LAST_WORDS[unit.id] || "그의 마지막 말은 기록되지 않았다.",
+                    memorialNote: `제${chapter + 1}장 ${chapterName(chapter)} 전투에서 전사. 동료들은 그의 용기를 기억한다.`
+                };
+
                 roster.push({
 
                     id: unit.id,
@@ -31330,7 +31349,9 @@ console.log(
 
                     totalHealing: lifetimeStats.healingDone,
 
-                    lifetimeStats
+                    lifetimeStats,
+
+                    deathRecord
                 });
             });
 
@@ -31482,6 +31503,15 @@ console.log(
                 throw new Error(
                     "캐릭터 성장 정보가 손상되었습니다."
                 );
+            }
+
+            if (entry.deathRecord !== undefined && entry.deathRecord !== null) {
+                const death = entry.deathRecord;
+                if (!death || !Number.isInteger(death.chapter) || death.chapter < 0 ||
+                    death.chapter >= CHAPTERS.length || !Number.isFinite(death.level) ||
+                    death.level < 1 || typeof death.lastWords !== "string") {
+                    throw new Error("전사자 명부 정보가 손상되었습니다.");
+                }
             }
 
             if (entry.lifetimeStats !== undefined) {
@@ -33199,6 +33229,12 @@ console.log(
 
         </button>
 
+        <button id="ac47MemorialButton" type="button">
+
+            전사자 명부
+
+        </button>
+
         <button id="ac46ExportBackup" type="button">
 
             저장 파일 내보내기
@@ -33350,6 +33386,75 @@ console.log(
     document.getElementById("ac47StatsClose")?.addEventListener("click", () => careerStatsDialog.close());
     careerStatsDialog.addEventListener("click", event => {
         if (event.target === careerStatsDialog) careerStatsDialog.close();
+    });
+
+    const memorialDialog = document.createElement("dialog");
+    memorialDialog.id = "ac471MemorialDialog";
+    memorialDialog.innerHTML = `
+        <style>
+            #ac471MemorialDialog{width:min(850px,94vw);max-height:90vh;overflow:auto;padding:22px;border:1px solid #9b6a70;border-radius:10px;background:linear-gradient(145deg,#1d2938,#0c1420);color:#dce6f1}
+            #ac471MemorialDialog::backdrop{background:#050811dc}
+            #ac471MemorialDialog h2{color:#e6c58a;text-align:center}
+            #ac471MemorialDialog .ac471Card{display:grid;grid-template-columns:94px minmax(0,1fr);gap:16px;margin:12px 0;padding:14px;border:1px solid #485568;border-radius:8px;background:#141f2d}
+            #ac471MemorialDialog canvas{width:88px;height:88px;image-rendering:pixelated;background:#0b1420;border-radius:6px}
+            #ac471MemorialDialog .ac471Name{font-size:18px;color:#f0d296;font-weight:bold}
+            #ac471MemorialDialog .ac471Meta{color:#a9bbcf;font-size:12px;line-height:1.8;margin:5px 0}
+            #ac471MemorialDialog .ac471Words{padding:9px;border-left:2px solid #b2945b;color:#e5d9c4;font-style:italic}
+            #ac471MemorialDialog button{display:block;margin:14px auto 0;padding:9px 20px}
+            @media(max-width:520px){#ac471MemorialDialog .ac471Card{grid-template-columns:66px minmax(0,1fr);gap:10px;padding:9px}#ac471MemorialDialog canvas{width:62px;height:70px}}
+        </style>
+        <h2>전사자 명부 · 추모 기록</h2>
+        <div id="ac471MemorialContent"></div>
+        <button type="button" id="ac471MemorialClose">닫기</button>
+    `;
+    document.body.appendChild(memorialDialog);
+
+    function showMemorial() {
+        const save = completed || previousClear;
+        const dead = (save?.roster || []).filter(entry => !entry.alive);
+        const content = memorialDialog.querySelector("#ac471MemorialContent");
+
+        if (!dead.length) {
+            content.innerHTML = '<p style="text-align:center;color:#a9bbcf">아직 기록된 전사자가 없습니다.</p>';
+        } else {
+            content.innerHTML = dead.map(entry => {
+                const record = entry.deathRecord || {};
+                const stats = record.lifetimeStats || entry.lifetimeStats || {};
+                const deathChapter = record.chapter ?? entry.deathChapter;
+                const level = record.level ?? entry.growth?.level ?? 1;
+                const lastWords = record.lastWords || "남겨진 마지막 말이 없습니다.";
+                return `<article class="ac471Card">
+                    <canvas width="88" height="88" data-ac471-portrait="${entry.id}"></canvas>
+                    <div>
+                        <div class="ac471Name">${esc(entry.name)}</div>
+                        <div class="ac471Meta">${esc(entry.job)} · 전사 당시 Lv.${esc(level)} · 제${esc((deathChapter ?? 0)+1)}장<br>
+                        참전 ${safeNumber(stats.appearances)}회 · 격파 ${safeNumber(stats.kills ?? entry.totalKills)} · 적장 ${safeNumber(stats.bossKills)}<br>
+                        누적 피해 ${safeNumber(stats.damageDealt ?? entry.totalDamage)} · 회복 ${safeNumber(stats.healingDone ?? entry.totalHealing)} · MVP ${safeNumber(stats.mvpCount ?? entry.totalMvp)}</div>
+                        <div class="ac471Words">“${esc(lastWords)}”</div>
+                        <div class="ac46PanelDetails">${esc(record.memorialNote || "전장에서 함께 싸운 동료들이 그의 이름을 추모한다.")}</div>
+                    </div>
+                </article>`;
+            }).join("");
+
+            memorialDialog.querySelectorAll("canvas[data-ac471-portrait]").forEach(canvas => {
+                const id = Number(canvas.dataset.ac471Portrait);
+                const entry = dead.find(item => item.id === id);
+                const unit = units.find(item => item.id === id) || {
+                    id,
+                    team: 0,
+                    weapon: ["", "sword", "bow", "staff", "spear", "shield"][id]
+                };
+                const context = canvas.getContext("2d");
+                if (context && entry) hero(context, unit, 44, 76, 1.7, 0);
+            });
+        }
+        memorialDialog.showModal();
+    }
+
+    document.getElementById("ac47MemorialButton")?.addEventListener("click", showMemorial);
+    document.getElementById("ac471MemorialClose")?.addEventListener("click", () => memorialDialog.close());
+    memorialDialog.addEventListener("click", event => {
+        if (event.target === memorialDialog) memorialDialog.close();
     });
 
     const panelChapter =
@@ -33592,6 +33697,13 @@ console.log(
         importBackupButton.disabled = !enabled || !storageOK;
 
         panelClear.hidden = !completed;
+
+        const memorialButton = document.getElementById("ac47MemorialButton");
+        const memorialSource = completed || previousClear;
+        if (memorialButton) {
+            memorialButton.disabled = !enabled ||
+                !(memorialSource?.roster || []).some(entry => !entry.alive);
+        }
 
         document.getElementById(
             "ac46StorageWarning"
@@ -33882,7 +33994,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.7";
+        "잿빛 왕관 · V0.4.7.1";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -33895,7 +34007,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.7"
+                "V0.4.7.1"
             );
     }
 
@@ -33905,7 +34017,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.7 CAMPAIGN RECORDS"
+        "[Ash Crown] V0.4.7.1 MEMORIAL ROSTER"
     );
 
 })();
