@@ -454,15 +454,15 @@ function createArmy(){
   42,12,9,9,4,1,"shield",1,92,5),
 
  createUnit(6,"카르만","제국기사",1,5+o,1,
-  39,16,7,14,5,2,"sword",1,95,10),
+  39,16,7,14,5,2,"sword",1,95,6),
  createUnit(7,"제국 도끼병","도끼병",1,3+o,2,
-  29,14,4,13,5,2,"axe",1,90,6),
+  29,14,4,13,5,2,"axe",1,90,3),
  createUnit(8,"제국 창병","창병",1,8+o,2,
-  30,13,5,11,5,2,"spear",1,92,6),
+  30,13,5,11,5,2,"spear",1,92,3),
  createUnit(9,"제국 궁병","궁병",1,6+o,1,
-  25,12,3,16,5,2,"bow",3,95,8),
+  25,12,3,16,5,2,"bow",3,95,4),
  createUnit(10,"제국 중갑병","중갑병",1,5+o,3,
-  36,12,8,9,4,1,"shield",1,90,4)
+  36,12,8,9,4,1,"shield",1,90,2)
  ];
 
  for(const u of units){
@@ -31043,7 +31043,7 @@ console.log(
         return;
     }
 
-    const VERSION = "0.4.6.1";
+    const VERSION = "0.4.7";
 
     const PREFIX = "AshCrown.ChapterSave.v1.";
 
@@ -31277,6 +31277,35 @@ console.log(
 
                 const alive = unit.hp > 0;
 
+                const oldLife = old?.lifetimeStats || {};
+
+                const growthHistory = Array.isArray(
+                    unit.levelHistory
+                ) ? deep(unit.levelHistory) : deep(
+                    oldLife.growthHistory || []
+                );
+
+                const lifetimeStats = {
+                    appearances: safeNumber(
+                        oldLife.appearances ??
+                        (old ? (old.deathChapter != null
+                            ? old.deathChapter + 1
+                            : previousClear?.clearedChapters?.length || 0) : 0)
+                    ) + 1,
+                    kills: safeNumber(oldLife.kills ?? old?.totalKills) + safeNumber(unit.kills),
+                    bossKills: safeNumber(oldLife.bossKills) + safeNumber(stats.bossKills),
+                    damageDealt: safeNumber(oldLife.damageDealt ?? old?.totalDamage) + safeNumber(stats.damageDealt),
+                    damageTaken: safeNumber(oldLife.damageTaken) + safeNumber(stats.damageTaken),
+                    healingDone: safeNumber(oldLife.healingDone ?? old?.totalHealing) + safeNumber(stats.healingDone),
+                    healingReceived: safeNumber(oldLife.healingReceived) + safeNumber(stats.healingReceived),
+                    criticals: safeNumber(oldLife.criticals) + safeNumber(stats.criticals),
+                    evades: safeNumber(oldLife.evades) + safeNumber(stats.evades),
+                    assists: safeNumber(oldLife.assists) + safeNumber(stats.assistHits),
+                    counters: safeNumber(oldLife.counters) + safeNumber(stats.counterHits),
+                    mvpCount: safeNumber(oldLife.mvpCount ?? old?.totalMvp) + (winner?.id === unit.id ? 1 : 0),
+                    growthHistory
+                };
+
                 roster.push({
 
                     id: unit.id,
@@ -31293,25 +31322,15 @@ console.log(
 
                     growth: growthData(unit),
 
-                    totalKills:
-                        safeNumber(old?.totalKills) +
-                        safeNumber(unit.kills),
+                    totalKills: lifetimeStats.kills,
 
-                    totalMvp:
-                        safeNumber(old?.totalMvp) +
-                        (
-                            winner?.id === unit.id
-                            ? 1
-                            : 0
-                        ),
+                    totalMvp: lifetimeStats.mvpCount,
 
-                    totalDamage:
-                        safeNumber(old?.totalDamage) +
-                        safeNumber(stats.damageDealt),
+                    totalDamage: lifetimeStats.damageDealt,
 
-                    totalHealing:
-                        safeNumber(old?.totalHealing) +
-                        safeNumber(stats.healingDone)
+                    totalHealing: lifetimeStats.healingDone,
+
+                    lifetimeStats
                 });
             });
 
@@ -31463,6 +31482,22 @@ console.log(
                 throw new Error(
                     "캐릭터 성장 정보가 손상되었습니다."
                 );
+            }
+
+            if (entry.lifetimeStats !== undefined) {
+
+                const stats = entry.lifetimeStats;
+                const countKeys = [
+                    "appearances", "kills", "bossKills", "damageDealt",
+                    "damageTaken", "healingDone", "healingReceived",
+                    "criticals", "evades", "assists", "counters", "mvpCount"
+                ];
+
+                if (!stats || typeof stats !== "object" || Array.isArray(stats) ||
+                    countKeys.some(key => !Number.isFinite(stats[key]) || stats[key] < 0) ||
+                    !Array.isArray(stats.growthHistory)) {
+                    throw new Error("누적 전적 정보가 손상되었습니다.");
+                }
             }
 
             ids.add(entry.id);
@@ -33158,6 +33193,12 @@ console.log(
 
         </div>
 
+        <button id="ac47StatsButton" type="button">
+
+            캠페인 누적 전적
+
+        </button>
+
         <button id="ac46ExportBackup" type="button">
 
             저장 파일 내보내기
@@ -33232,6 +33273,84 @@ console.log(
 
         side.appendChild(campaignPanel);
     }
+
+    const careerStatsDialog = document.createElement("dialog");
+
+    careerStatsDialog.id = "ac47StatsDialog";
+
+    careerStatsDialog.innerHTML = `
+        <style>
+            #ac47StatsDialog{width:min(1100px,95vw);max-height:90vh;overflow:auto;padding:20px;border:1px solid #b2945b;border-radius:10px;background:#111e2e;color:#dce6f1}
+            #ac47StatsDialog::backdrop{background:#050b16d9}
+            #ac47StatsDialog h2{color:#ebce90;margin:0 0 12px}
+            #ac47StatsDialog .ac47Scroll{overflow:auto}
+            #ac47StatsDialog table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+            #ac47StatsDialog th,#ac47StatsDialog td{padding:7px;border-bottom:1px solid #34485f;text-align:center}
+            #ac47StatsDialog th{position:sticky;top:0;background:#1b2d42;color:#e6c58a}
+            #ac47StatsDialog td:first-child{text-align:left}
+            #ac47StatsDialog details{white-space:normal;min-width:150px;color:#aebfd1}
+            #ac47StatsDialog button{margin-top:14px;padding:9px 18px}
+        </style>
+        <h2>캠페인 누적 전적</h2>
+        <div id="ac47StatsContent"></div>
+        <button type="button" id="ac47StatsClose">닫기</button>
+    `;
+
+    document.body.appendChild(careerStatsDialog);
+
+    function showCampaignStats() {
+
+        const save = completed || previousClear;
+        const roster = save?.roster || [];
+        const content = careerStatsDialog.querySelector("#ac47StatsContent");
+
+        if (!roster.length) {
+            content.innerHTML = '<p>챕터를 클리어하면 누적 전적이 기록됩니다.</p>';
+        } else {
+            const rows = roster.map(entry => {
+                const l = entry.lifetimeStats || {};
+                const g = entry.growth || {};
+                const history = l.growthHistory || g.levelHistory || [];
+                const growth = history.length
+                    ? `<details><summary>성장 기록 ${history.length}회</summary>${history.map(item =>
+                        `<div>Lv.${esc(item.from)} → Lv.${esc(item.to)}: ${Object.entries(item.increases || {}).filter(([,n]) => Number(n)>0).map(([key,n]) => `${esc(key)} +${esc(n)}`).join(", ") || "능력치 변화 없음"}</div>`
+                    ).join("")}</details>`
+                    : "성장 기록 없음";
+                const val = (key, legacy) => safeNumber(l[key] ?? entry[legacy]);
+                const appearances = safeNumber(l.appearances ?? (
+                    entry.deathChapter != null
+                        ? entry.deathChapter + 1
+                        : save.clearedChapters?.length || 0
+                ));
+                return `<tr>
+                    <td>${esc(entry.name)}<br><small>${entry.alive ? "생존" : `전사 · 제${esc((entry.deathChapter ?? 0)+1)}장`}</small><br>${growth}</td>
+                    <td>${appearances}</td>
+                    <td>${val("kills","totalKills")}</td>
+                    <td>${val("bossKills","totalBossKills")}</td>
+                    <td>${val("damageDealt","totalDamage")}</td>
+                    <td>${val("damageTaken","totalDamageTaken")}</td>
+                    <td>${val("healingDone","totalHealing")}</td>
+                    <td>${val("healingReceived","totalHealingReceived")}</td>
+                    <td>${val("criticals","totalCriticals")}</td>
+                    <td>${val("evades","totalEvades")}</td>
+                    <td>${val("assists","totalAssists")}</td>
+                    <td>${val("counters","totalCounters")}</td>
+                    <td>${val("mvpCount","totalMvp")}</td>
+                </tr>`;
+            }).join("");
+            content.innerHTML = `<div class="ac47Scroll"><table>
+                <thead><tr><th>동료 / 성장 이력</th><th>출전</th><th>격파</th><th>적장 격파</th><th>피해량</th><th>피격량</th><th>회복량</th><th>회복받음</th><th>치명타</th><th>회피</th><th>협공</th><th>반격</th><th>MVP</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table></div>`;
+        }
+        careerStatsDialog.showModal();
+    }
+
+    document.getElementById("ac47StatsButton")?.addEventListener("click", showCampaignStats);
+    document.getElementById("ac47StatsClose")?.addEventListener("click", () => careerStatsDialog.close());
+    careerStatsDialog.addEventListener("click", event => {
+        if (event.target === careerStatsDialog) careerStatsDialog.close();
+    });
 
     const panelChapter =
         document.getElementById("ac46PanelChapter");
@@ -33336,7 +33455,7 @@ console.log(
             validateSave(original);
             const data = deep(original);
             const version = String(data.version || "0.4.6");
-            if (!/^0\.4\.6(?:\.\d+)?$/.test(version)) {
+            if (!/^0\.4\.(?:6(?:\.\d+)?|7(?:\.\d+)?)$/.test(version)) {
                 throw new Error(`지원하지 않는 저장 버전(${version})입니다.`);
             }
             // v0.4.6.x share schema format 1; normalize metadata on import.
@@ -33712,6 +33831,21 @@ console.log(
             }
         },
 
+        getCampaignRecord(id) {
+
+            const data = completed || previousClear;
+            const record = data?.roster?.find(
+                entry => entry.id === Number(id)
+            );
+            return record ? deep(record) : null;
+        },
+
+        getCampaignRoster() {
+
+            const data = completed || previousClear;
+            return data?.roster ? deep(data.roster) : [];
+        },
+
         openLoad() {
 
             if (!canManage()) return;
@@ -33748,7 +33882,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.6.1";
+        "잿빛 왕관 · V0.4.7";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -33761,7 +33895,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.6.1"
+                "V0.4.7"
             );
     }
 
@@ -33771,7 +33905,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.6.1 SAVE BACKUP"
+        "[Ash Crown] V0.4.7 CAMPAIGN RECORDS"
     );
 
 })();
