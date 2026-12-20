@@ -31043,7 +31043,7 @@ console.log(
         return;
     }
 
-    const VERSION = "0.4.6";
+    const VERSION = "0.4.6.1";
 
     const PREFIX = "AshCrown.ChapterSave.v1.";
 
@@ -33158,6 +33158,20 @@ console.log(
 
         </div>
 
+        <button id="ac46ExportBackup" type="button">
+
+            저장 파일 내보내기
+
+        </button>
+
+        <button id="ac46ImportBackup" type="button">
+
+            저장 파일 가져오기
+
+        </button>
+
+        <input id="ac46BackupFile" type="file" accept="application/json,.json" hidden>
+
         <button
 
             id="ac46PanelClear"
@@ -33234,6 +33248,152 @@ console.log(
     const panelNew =
         document.getElementById("ac46PanelNew");
 
+    const exportBackupButton =
+        document.getElementById("ac46ExportBackup");
+
+    const importBackupButton =
+        document.getElementById("ac46ImportBackup");
+
+    const backupFileInput =
+        document.getElementById("ac46BackupFile");
+
+    function backupSlots() {
+
+        const slots = {};
+        const skipped = [];
+
+        for (const slot of ["auto", ...Array.from({length:SLOT_COUNT},(_,i)=>i+1)]) {
+
+            const raw = localStorage.getItem(slotKey(slot));
+            if (!raw) continue;
+
+            try {
+                const data = JSON.parse(raw);
+                validateSave(data);
+                slots[String(slot)] = deep(data);
+            } catch {
+                skipped.push(String(slot));
+            }
+        }
+
+        return {slots, skipped};
+    }
+
+    function exportBackup() {
+
+        try {
+            const {slots, skipped} = backupSlots();
+            if (!Object.keys(slots).length) {
+                message("내보낼 저장 데이터가 없습니다.");
+                return;
+            }
+
+            const payload = {
+                game: "AshCrownBackup",
+                schemaVersion: 1,
+                createdAt: new Date().toISOString(),
+                appVersion: VERSION,
+                slots
+            };
+            const blob = new Blob(
+                [JSON.stringify(payload, null, 2)],
+                {type:"application/json"}
+            );
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `ash-crown-save-${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+            message(
+                `${Object.keys(slots).length}개 슬롯을 백업했습니다.` +
+                (skipped.length ? `\n손상 데이터로 제외된 슬롯: ${skipped.join(", ")}` : "")
+            );
+        } catch (error) {
+            message("저장 파일을 내보내지 못했습니다.\n\n" + error.message);
+        }
+    }
+
+    function inspectBackup(value) {
+
+        if (!value || value.game !== "AshCrownBackup" || value.schemaVersion !== 1 ||
+            !value.slots || typeof value.slots !== "object" || Array.isArray(value.slots)) {
+            throw new Error("지원하지 않는 백업 형식입니다.");
+        }
+
+        const allowed = new Set(["auto", ...Array.from({length:SLOT_COUNT},(_,i)=>String(i+1))]);
+        const entries = Object.entries(value.slots);
+        if (!entries.length || entries.length > SLOT_COUNT + 1) {
+            throw new Error("백업에 저장 슬롯이 없거나 슬롯 수가 올바르지 않습니다.");
+        }
+
+        const validated = {};
+        for (const [slot, original] of entries) {
+            if (!allowed.has(slot)) throw new Error(`알 수 없는 슬롯: ${slot}`);
+            validateSave(original);
+            const data = deep(original);
+            const version = String(data.version || "0.4.6");
+            if (!/^0\.4\.6(?:\.\d+)?$/.test(version)) {
+                throw new Error(`지원하지 않는 저장 버전(${version})입니다.`);
+            }
+            // v0.4.6.x share schema format 1; normalize metadata on import.
+            data.version = VERSION;
+            validated[slot] = data;
+        }
+        return validated;
+    }
+
+    async function importBackup(file) {
+
+        try {
+            if (!file || file.size > 5 * 1024 * 1024) {
+                throw new Error("백업 파일이 없거나 5MB 제한을 초과했습니다.");
+            }
+            const parsed = JSON.parse(await file.text());
+            const slots = inspectBackup(parsed);
+            const overwrites = Object.keys(slots).filter(slot =>
+                localStorage.getItem(slotKey(slot)) !== null
+            );
+            const summary = Object.entries(slots).map(([slot,data]) =>
+                `${slot === "auto" ? "자동 저장" : `슬롯 ${slot}`} · 제${data.clearedChapter+1}장 완료 · 동료 ${data.roster.length}명`
+            ).join("\n");
+            const warning = overwrites.length
+                ? `\n\n기존 슬롯 ${overwrites.join(", ")}을(를) 덮어씁니다.`
+                : "\n\n기존 데이터와 겹치는 슬롯은 없습니다.";
+            if (!window.confirm(`백업 미리보기\n\n${summary}${warning}\n\n이 슬롯으로 가져올까요?`)) return;
+
+            const before = new Map(Object.keys(slots).map(slot =>
+                [slot, localStorage.getItem(slotKey(slot))]
+            ));
+            try {
+                for (const [slot,data] of Object.entries(slots)) {
+                    writeSlot(slot,data);
+                }
+            } catch (error) {
+                for (const [slot,raw] of before) {
+                    if (raw === null) localStorage.removeItem(slotKey(slot));
+                    else localStorage.setItem(slotKey(slot),raw);
+                }
+                throw error;
+            }
+            message(`${Object.keys(slots).length}개 슬롯을 가져왔습니다. 다른 브라우저에서도 불러올 수 있습니다.`);
+            if (screen === "load") showSlots(false);
+        } catch (error) {
+            message("백업 파일을 가져오지 못했습니다.\n\n" + error.message);
+        } finally {
+            if (backupFileInput) backupFileInput.value = "";
+        }
+    }
+
+    exportBackupButton?.addEventListener("click", exportBackup);
+    importBackupButton?.addEventListener("click", () => backupFileInput?.click());
+    backupFileInput?.addEventListener("change", event => {
+        importBackup(event.target.files?.[0]);
+    });
+
     function canManage() {
 
         return (
@@ -33307,6 +33467,10 @@ console.log(
         panelLoad.disabled = !enabled;
 
         panelNew.disabled = !enabled;
+
+        exportBackupButton.disabled = !enabled || !storageOK;
+
+        importBackupButton.disabled = !enabled || !storageOK;
 
         panelClear.hidden = !completed;
 
@@ -33584,7 +33748,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.6 CHAPTER";
+        "잿빛 왕관 · V0.4.6.1";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -33597,7 +33761,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.6"
+                "V0.4.6.1"
             );
     }
 
@@ -33607,7 +33771,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.6 CHAPTER SYSTEM"
+        "[Ash Crown] V0.4.6.1 SAVE BACKUP"
     );
 
 })();
