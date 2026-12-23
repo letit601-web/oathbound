@@ -110,12 +110,30 @@ ok('tap moves the active unit', moved.x === moveTarget.x && moved.y === moveTarg
 ok('command bar is slim and docked to board bottom', moved.popupVisible && moved.popupFits && moved.popupHeight <= 64 && moved.popupBottomGap <= 10, JSON.stringify(moved));
 
 // Forecast must fit without internal scrolling, with confirm visible immediately.
+const targetCards = await page.evaluate(async () => {
+  const u = active();
+  const enemies = alive().filter(v => v.team === 1);
+  enemies.slice(0, 3).forEach((enemy, i) => {
+    const spots=[[u.x+2,u.y],[u.x,u.y-2],[u.x-2,u.y]]; enemy.x=spots[i][0]; enemy.y=spots[i][1]; enemy.hp = enemy.maxHp;
+  });
+  mode = 'attack'; target = null; render();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const cards = [...document.querySelectorAll('#targetCards button')];
+  const markers = document.querySelectorAll('#targetMarkers i').length;
+  const labels = cards.map(b => b.textContent.trim());
+  if (cards[0]) cards[0].click();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return { count: cards.length, markers, labels,
+    forecastOpen: document.getElementById('forecastPopup').style.display === 'block' };
+});
+ok('attack target cards select clustered enemies', targetCards.count >= 1 && targetCards.markers === targetCards.count && targetCards.forecastOpen, JSON.stringify(targetCards));
+
 const forecast = await page.evaluate(() => {
   const unit = active();
   const enemy = alive().find(v => v.team !== unit.team);
   const spots = [[unit.x + 2, unit.y], [unit.x - 2, unit.y], [unit.x, unit.y + 2], [unit.x, unit.y - 2], [unit.x + 1, unit.y], [unit.x - 1, unit.y], [unit.x, unit.y + 1], [unit.x, unit.y - 1]];
   const spot = spots.find(([x, y]) => {
-    if (!validCell(x, y) || at(x, y)) return false;
+    if (!validCell(x, y) || (at(x, y) && at(x, y) !== enemy)) return false;
     enemy.x = x; enemy.y = y;
     return canAttack(unit, enemy);
   });

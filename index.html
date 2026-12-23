@@ -34088,7 +34088,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.9.6";
+        "잿빛 왕관 · V0.4.9.7";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -34101,7 +34101,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.9.6"
+                "V0.4.9.7"
             );
     }
 
@@ -34111,7 +34111,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.9.6 MOBILE / iPhone"
+        "[Ash Crown] V0.4.9.7 MOBILE / iPhone"
     );
 
 })();
@@ -34181,7 +34181,7 @@ console.log(
                     <button data-ac49="settings">환경 설정</button>
                 </div>
                 <div class="ac49Hint">전투 중 ESC 또는 아래 메뉴 버튼으로 전투 메뉴를 엽니다.</div>
-                <div class="ac49Version">V0.4.9.6 · Mobile Edition</div>
+                <div class="ac49Version">V0.4.9.7 · Mobile Edition</div>
             </div>`;
         if (!menu.open) menu.showModal();
     }
@@ -34307,7 +34307,7 @@ console.log(
 <!-- END OF ASH CROWN V0.4.9 -->
 <!-- END OF ASH CROWN V0.4.6 CHAPTER EDITION -->
 
-<!-- ASH CROWN V0.4.9.6 MOBILE / iPhone -->
+<!-- ASH CROWN V0.4.9.7 MOBILE / iPhone -->
 <style>
 @media (max-width:600px){
   *{-webkit-tap-highlight-color:transparent}
@@ -34391,7 +34391,7 @@ console.log(
       const logBox=document.getElementById("logBox");
       if(logBox)logBox.hidden=true;
       const version=document.querySelector("header .gold");
-      if(version)version.textContent="TACTICAL RPG · V0.4.9.6";
+      if(version)version.textContent="TACTICAL RPG · V0.4.9.7";
     }
     requestAnimationFrame(()=>{try{resize();timeline();}catch(_){}});
   };
@@ -34503,10 +34503,10 @@ console.log(
   },true);
 })();
 </script>
-<!-- END OF ASH CROWN V0.4.9.6 MOBILE -->
+<!-- END OF ASH CROWN V0.4.9.7 MOBILE -->
 
 
-<!-- ASH CROWN V0.4.9.6 MOBILE COMMAND BAR -->
+<!-- ASH CROWN V0.4.9.7 MOBILE COMMAND BAR -->
 <style>
 @media (max-width:600px){
   /* Give the battlefield the space back: compact unit card + terrain chip. */
@@ -34551,9 +34551,9 @@ console.log(
   #miniCommand{right:7px!important;left:auto!important;top:auto!important;bottom:44px!important;min-height:40px;padding:7px 12px}
 }
 </style>
-<!-- END OF ASH CROWN V0.4.9.6 MOBILE COMMAND BAR -->
+<!-- END OF ASH CROWN V0.4.9.7 MOBILE COMMAND BAR -->
 
-<!-- ASH CROWN V0.4.9.6 MOBILE FORECAST -->
+<!-- ASH CROWN V0.4.9.7 MOBILE FORECAST -->
 <style>
 @media (max-width:600px){
   /* Attack confirmation must be visible without scrolling inside the forecast. */
@@ -34588,9 +34588,9 @@ console.log(
   #forecastPopup .afHealPanel{padding:8px}
 }
 </style>
-<!-- END OF ASH CROWN V0.4.9.6 MOBILE FORECAST -->
+<!-- END OF ASH CROWN V0.4.9.7 MOBILE FORECAST -->
 
-<!-- ASH CROWN V0.4.9.6 TOUCH TARGETS -->
+<!-- ASH CROWN V0.4.9.7 TOUCH TARGETS -->
 <style>
 @media (max-width:600px){
   /* Make flat isometric diamonds taller on phones; pointer mapping follows the transform. */
@@ -34653,10 +34653,10 @@ console.log(
   };
 })();
 </script>
-<!-- END OF ASH CROWN V0.4.9.6 TOUCH TARGETS -->
+<!-- END OF ASH CROWN V0.4.9.7 TOUCH TARGETS -->
 
 
-<!-- ASH CROWN V0.4.9.6 CONVALLARIA VIEW -->
+<!-- ASH CROWN V0.4.9.7 CONVALLARIA VIEW -->
 <style>
 @media (max-width:600px){
   #board{background:radial-gradient(ellipse at 50% 38%,#29445a 0,#16283a 55%,#0b1624 100%)}
@@ -34695,6 +34695,84 @@ console.log(
   requestAnimationFrame(centerActive);
 })();
 </script>
-<!-- END OF ASH CROWN V0.4.9.6 CONVALLARIA VIEW -->
+<!-- END OF ASH CROWN V0.4.9.7 CONVALLARIA VIEW -->
+
+<!-- ASH CROWN V0.4.9.7 TARGET CARDS -->
+<style>
+#targetCards,#targetMarkers{display:none}
+@media (max-width:600px){
+  #targetCards{
+    position:absolute;left:7px;right:7px;bottom:44px;z-index:12;
+    gap:7px;overflow-x:auto;padding:2px;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch
+  }
+  #targetCards::-webkit-scrollbar{display:none}
+  #targetCards button{
+    flex:0 0 142px;min-height:60px;padding:7px 9px;text-align:left;
+    border:2px solid #ff7b72;border-radius:12px;
+    background:rgba(39,18,24,.96);color:#fff;box-shadow:0 5px 16px rgba(0,0,0,.45)
+  }
+  #targetCards button.healTarget{border-color:#67e8a5;background:rgba(13,42,32,.96)}
+  #targetCards b{display:block;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #targetCards span{display:block;margin-top:3px;font-size:12px;color:#ffd7d2;white-space:nowrap}
+  #targetCards button.healTarget span{color:#c9f7dc}
+  #targetMarkers{position:absolute;inset:0;z-index:4;pointer-events:none}
+  #targetMarkers i{
+    position:absolute;transform:translate(-50%,-100%);
+    min-width:24px;height:24px;padding:0 5px;border-radius:999px;
+    display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;
+    color:#fff;background:#d92d20;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5)
+  }
+  #targetMarkers i.healTarget{background:#159947}
+  #board:has(#targetCards[style*="flex"]) #hint{display:none}
+}
+</style>
+<script>
+(()=>{
+  const board=document.getElementById('board');
+  const cards=document.createElement('div');cards.id='targetCards';board.appendChild(cards);
+  const markers=document.createElement('div');markers.id='targetMarkers';board.appendChild(markers);
+  let signature='';
+  const sync=()=>{
+    const mobile=matchMedia('(max-width:600px)').matches;
+    const u=active();
+    const forecast=document.getElementById('forecastPopup');
+    const forecastOpen=forecast&&forecast.style.display==='block';
+    const targets=(mobile&&u&&phase==='player'&&!forecastOpen)
+      ? alive().filter(v=>mode==='attack'?canAttack(u,v):mode==='heal'?canHeal(u,v):false)
+      : [];
+    const next=targets.map(v=>`${mode}:${v.id}:${v.hp}`).join('|')+`:${panX}:${panY}:${zoom}`;
+    if(next===signature)return;
+    signature=next;
+    cards.innerHTML='';markers.innerHTML='';
+    cards.style.display=targets.length?'flex':'none';
+    markers.style.display=targets.length?'block':'none';
+    targets.forEach((v,index)=>{
+      const info=mode==='attack'?combatInfo(u,v):null;
+      const button=document.createElement('button');
+      button.type='button';
+      button.className=mode==='heal'?'healTarget':'';
+      button.innerHTML=mode==='attack'
+        ? `<b>${index+1}. ${v.name}</b><span>HP ${v.hp}/${v.maxHp} · 피해 ${info.damage} · 명중 ${info.hit}%</span>`
+        : `<b>${index+1}. ${v.name}</b><span>HP ${v.hp}/${v.maxHp} · 회복 대상</span>`;
+      button.onclick=()=>{target=v.id;render();};
+      cards.appendChild(button);
+      const p=pos(v.x,v.y);
+      const marker=document.createElement('i');
+      marker.className=mode==='heal'?'healTarget':'';
+      marker.textContent=index+1;
+      marker.style.left=p.x+'px';
+      marker.style.top=(p.y-54*cameraScale())+'px';
+      markers.appendChild(marker);
+    });
+  };
+  const previousRender=render;
+  render=function(){const result=previousRender.apply(this,arguments);requestAnimationFrame(sync);return result;};
+  const previousDraw=draw;
+  draw=function(){const result=previousDraw.apply(this,arguments);requestAnimationFrame(sync);return result;};
+  requestAnimationFrame(sync);
+})();
+</script>
+<!-- END OF ASH CROWN V0.4.9.7 TARGET CARDS -->
 </body>
 </html>
