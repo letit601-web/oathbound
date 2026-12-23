@@ -67,6 +67,18 @@ ok('battle menu is the first thumb control', battle.firstControl === '전투 메
 ok('battle log starts collapsed on mobile', battle.logHidden);
 ok('portrait camera starts slightly closer', battle.zoom > 1 && battle.zoom < 1.1, String(battle.zoom));
 
+const mapCheck = await page.evaluate(() => {
+  const stones = [0,1,2].map(i => { buildMap(i); return map.flat().filter(c => c.t === 'stone').length; });
+  buildMap(0); sortTiles(); render();
+  const tile = [...reach.keys()].map(k => k.split(',').map(Number)).find(([x,y]) => !at(x,y));
+  const q = pos(tile[0], tile[1]);
+  const snapped = hitTile({x:q.x, y:q.y + 11});
+  return {stones, transform:getComputedStyle(document.getElementById('map')).transform,
+    tile, snapped:snapped && [snapped.x,snapped.y]};
+});
+ok('stone obstacles are removed', mapCheck.stones.every(n => n === 0), JSON.stringify(mapCheck));
+ok('nearby tap snaps to reachable tile', JSON.stringify(mapCheck.tile) === JSON.stringify(mapCheck.snapped), JSON.stringify(mapCheck));
+
 // Tap a reachable empty tile and verify movement plus the command popup.
 const moveTarget = await page.evaluate(() => {
   const unit = active();
@@ -74,7 +86,7 @@ const moveTarget = await page.evaluate(() => {
   const step = options.sort((a, b) => b.cost - a.cost)[0];
   const point = pos(step.x, step.y);
   const rect = document.getElementById('map').getBoundingClientRect();
-  return { x: step.x, y: step.y, clientX: rect.left + point.x, clientY: rect.top + point.y, unitId: unit.id };
+  return { x: step.x, y: step.y, clientX: rect.left + point.x, clientY: rect.top + point.y * rect.height / document.getElementById('map').height, unitId: unit.id };
 });
 await page.touchscreen.tap(moveTarget.clientX, moveTarget.clientY);
 await wait(1800);

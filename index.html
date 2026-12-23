@@ -410,7 +410,7 @@ function buildMap(index){
 
    if(index===1){
     if(x<4||x>N-5)h++;
-    if((x===1||x===N-2)&&y>2&&y<N-3)t="stone";
+    if((x===1||x===N-2)&&y>2&&y<N-3)t="grass";
     if((x===4||x===N-5)&&y===3)t="fort";
    }
 
@@ -419,7 +419,7 @@ function buildMap(index){
    }
 
    if((x<2||x>N-3)&&(y<2||y>N-3)){
-    t="stone";h++;
+    t="grass";h++;
    }
 
    if(y===mid-1||(index===2&&y===mid)){
@@ -450,17 +450,17 @@ function buildMap(index){
    if(y!==5)paint(1,y,"forest");
    if(y!==6)paint(10,y,"forest");
   }
-  paint(5,4,"stone",3); paint(5,5,"stone",3);
-  paint(6,6,"stone",3); paint(6,7,"stone",3);
+  paint(5,4,"grass",2); paint(5,5,"grass",2);
+  paint(6,6,"grass",2); paint(6,7,"grass",2);
   paint(2,5,"fort",3); paint(9,6,"fort",3);
   paint(3,6,"road",2); paint(8,5,"road",2);
  }
 
  if(index===1){
   // Mountain gate: broken ridges channel movement through two narrow passes.
-  for(const y of [4,5,7,8])paint(2,y,"stone",Math.min(5,3+Math.floor(y/4)));
-  for(const y of [4,6,7,8])paint(11,y,"stone",Math.min(5,3+Math.floor(y/4)));
-  paint(3,5,"stone",4); paint(10,7,"stone",4);
+  for(const y of [4,5,7,8])paint(2,y,"grass",2);
+  for(const y of [4,6,7,8])paint(11,y,"grass",2);
+  paint(3,5,"grass",2); paint(10,7,"grass",2);
   paint(4,4,"fort",4); paint(9,8,"fort",4);
   paint(5,6,"road",3); paint(8,6,"road",3);
   paint(4,7,"forest",3); paint(9,5,"forest",3);
@@ -34088,7 +34088,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.9.3";
+        "잿빛 왕관 · V0.4.9.4";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -34101,7 +34101,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.9.3"
+                "V0.4.9.4"
             );
     }
 
@@ -34111,7 +34111,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.9.3 MOBILE / iPhone"
+        "[Ash Crown] V0.4.9.4 MOBILE / iPhone"
     );
 
 })();
@@ -34181,7 +34181,7 @@ console.log(
                     <button data-ac49="settings">환경 설정</button>
                 </div>
                 <div class="ac49Hint">전투 중 ESC 또는 아래 메뉴 버튼으로 전투 메뉴를 엽니다.</div>
-                <div class="ac49Version">V0.4.9.3 · Mobile Edition</div>
+                <div class="ac49Version">V0.4.9.4 · Mobile Edition</div>
             </div>`;
         if (!menu.open) menu.showModal();
     }
@@ -34307,7 +34307,7 @@ console.log(
 <!-- END OF ASH CROWN V0.4.9 -->
 <!-- END OF ASH CROWN V0.4.6 CHAPTER EDITION -->
 
-<!-- ASH CROWN V0.4.9.3 MOBILE / iPhone -->
+<!-- ASH CROWN V0.4.9.4 MOBILE / iPhone -->
 <style>
 @media (max-width:600px){
   *{-webkit-tap-highlight-color:transparent}
@@ -34391,7 +34391,7 @@ console.log(
       const logBox=document.getElementById("logBox");
       if(logBox)logBox.hidden=true;
       const version=document.querySelector("header .gold");
-      if(version)version.textContent="TACTICAL RPG · V0.4.9.3";
+      if(version)version.textContent="TACTICAL RPG · V0.4.9.4";
     }
     requestAnimationFrame(()=>{try{resize();timeline();}catch(_){}});
   };
@@ -34503,10 +34503,10 @@ console.log(
   },true);
 })();
 </script>
-<!-- END OF ASH CROWN V0.4.9.3 MOBILE -->
+<!-- END OF ASH CROWN V0.4.9.4 MOBILE -->
 
 
-<!-- ASH CROWN V0.4.9.3 MOBILE COMMAND BAR -->
+<!-- ASH CROWN V0.4.9.4 MOBILE COMMAND BAR -->
 <style>
 @media (max-width:600px){
   /* Give the battlefield the space back: compact unit card + terrain chip. */
@@ -34551,9 +34551,9 @@ console.log(
   #miniCommand{right:7px!important;left:auto!important;top:auto!important;bottom:44px!important;min-height:40px;padding:7px 12px}
 }
 </style>
-<!-- END OF ASH CROWN V0.4.9.3 MOBILE COMMAND BAR -->
+<!-- END OF ASH CROWN V0.4.9.4 MOBILE COMMAND BAR -->
 
-<!-- ASH CROWN V0.4.9.3 MOBILE FORECAST -->
+<!-- ASH CROWN V0.4.9.4 MOBILE FORECAST -->
 <style>
 @media (max-width:600px){
   /* Attack confirmation must be visible without scrolling inside the forecast. */
@@ -34588,6 +34588,72 @@ console.log(
   #forecastPopup .afHealPanel{padding:8px}
 }
 </style>
-<!-- END OF ASH CROWN V0.4.9.3 MOBILE FORECAST -->
+<!-- END OF ASH CROWN V0.4.9.4 MOBILE FORECAST -->
+
+<!-- ASH CROWN V0.4.9.4 TOUCH TARGETS -->
+<style>
+@media (max-width:600px){
+  /* Make flat isometric diamonds taller on phones; pointer mapping follows the transform. */
+  #map{transform:scaleY(1.28);transform-origin:center}
+}
+</style>
+<script>
+(()=>{
+  const clearStones=()=>{for(const row of map||[])for(const c of row)if(c.t==="stone"){c.t="grass";c.h=Math.min(c.h,2);}};
+  const originalRender=render;
+  render=function(){clearStones();return originalRender.apply(this,arguments);};
+  if(matchMedia("(max-width:600px)").matches)scenery=function(){};
+  clearStones();
+  const originalHitTile=hitTile;
+  const originalHitUnit=hitUnit;
+
+  hitUnit=function(p){
+    const exact=originalHitUnit(p);
+    if(exact||phase!=="player")return exact;
+    const u=active();
+    let best=null,bestDistance=Infinity;
+    for(const a of sprites){
+      const v=a.u;
+      const actionable=(v.team!==u.team&&canAttack(u,v))||(mode==="heal"&&canHeal(u,v));
+      if(!actionable)continue;
+      const dx=Math.abs(p.x-a.x);
+      const dy=Math.abs(p.y-(a.y-20*scale));
+      if(dx<=Math.max(25,34*scale)&&dy<=38){
+        const d=dx+dy;
+        if(d<bestDistance){best=v;bestDistance=d;}
+      }
+    }
+    return best;
+  };
+
+  hitTile=function(p){
+    const exact=originalHitTile(p);
+    if(phase!=="player")return exact;
+    const u=active();
+    const candidates=[];
+    if(mode==="move"&&!origin){
+      for(const k of reach.keys()){
+        const [x,y]=k.split(",").map(Number);
+        if(!at(x,y))candidates.push({x,y});
+      }
+    }else{
+      for(const v of alive()){
+        if((v.team!==u.team&&canAttack(u,v))||(mode==="heal"&&canHeal(u,v))){
+          candidates.push({x:v.x,y:v.y});
+        }
+      }
+    }
+    if(exact&&candidates.some(t=>t.x===exact.x&&t.y===exact.y))return exact;
+    let best=null,bestMetric=Infinity;
+    for(const t of candidates){
+      const q=pos(t.x,t.y);
+      const metric=Math.abs(p.x-q.x)/(W*scale)+Math.abs(p.y-q.y)/(H*scale);
+      if(metric<=1.7&&metric<bestMetric){best=t;bestMetric=metric;}
+    }
+    return best||exact;
+  };
+})();
+</script>
+<!-- END OF ASH CROWN V0.4.9.4 TOUCH TARGETS -->
 </body>
 </html>
