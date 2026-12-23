@@ -34088,7 +34088,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.9.4";
+        "잿빛 왕관 · V0.4.9.5";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -34101,7 +34101,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.9.4"
+                "V0.4.9.5"
             );
     }
 
@@ -34111,7 +34111,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.9.4 MOBILE / iPhone"
+        "[Ash Crown] V0.4.9.5 MOBILE / iPhone"
     );
 
 })();
@@ -34181,7 +34181,7 @@ console.log(
                     <button data-ac49="settings">환경 설정</button>
                 </div>
                 <div class="ac49Hint">전투 중 ESC 또는 아래 메뉴 버튼으로 전투 메뉴를 엽니다.</div>
-                <div class="ac49Version">V0.4.9.4 · Mobile Edition</div>
+                <div class="ac49Version">V0.4.9.5 · Mobile Edition</div>
             </div>`;
         if (!menu.open) menu.showModal();
     }
@@ -34307,7 +34307,7 @@ console.log(
 <!-- END OF ASH CROWN V0.4.9 -->
 <!-- END OF ASH CROWN V0.4.6 CHAPTER EDITION -->
 
-<!-- ASH CROWN V0.4.9.4 MOBILE / iPhone -->
+<!-- ASH CROWN V0.4.9.5 MOBILE / iPhone -->
 <style>
 @media (max-width:600px){
   *{-webkit-tap-highlight-color:transparent}
@@ -34391,7 +34391,7 @@ console.log(
       const logBox=document.getElementById("logBox");
       if(logBox)logBox.hidden=true;
       const version=document.querySelector("header .gold");
-      if(version)version.textContent="TACTICAL RPG · V0.4.9.4";
+      if(version)version.textContent="TACTICAL RPG · V0.4.9.5";
     }
     requestAnimationFrame(()=>{try{resize();timeline();}catch(_){}});
   };
@@ -34503,10 +34503,10 @@ console.log(
   },true);
 })();
 </script>
-<!-- END OF ASH CROWN V0.4.9.4 MOBILE -->
+<!-- END OF ASH CROWN V0.4.9.5 MOBILE -->
 
 
-<!-- ASH CROWN V0.4.9.4 MOBILE COMMAND BAR -->
+<!-- ASH CROWN V0.4.9.5 MOBILE COMMAND BAR -->
 <style>
 @media (max-width:600px){
   /* Give the battlefield the space back: compact unit card + terrain chip. */
@@ -34551,9 +34551,9 @@ console.log(
   #miniCommand{right:7px!important;left:auto!important;top:auto!important;bottom:44px!important;min-height:40px;padding:7px 12px}
 }
 </style>
-<!-- END OF ASH CROWN V0.4.9.4 MOBILE COMMAND BAR -->
+<!-- END OF ASH CROWN V0.4.9.5 MOBILE COMMAND BAR -->
 
-<!-- ASH CROWN V0.4.9.4 MOBILE FORECAST -->
+<!-- ASH CROWN V0.4.9.5 MOBILE FORECAST -->
 <style>
 @media (max-width:600px){
   /* Attack confirmation must be visible without scrolling inside the forecast. */
@@ -34588,13 +34588,13 @@ console.log(
   #forecastPopup .afHealPanel{padding:8px}
 }
 </style>
-<!-- END OF ASH CROWN V0.4.9.4 MOBILE FORECAST -->
+<!-- END OF ASH CROWN V0.4.9.5 MOBILE FORECAST -->
 
-<!-- ASH CROWN V0.4.9.4 TOUCH TARGETS -->
+<!-- ASH CROWN V0.4.9.5 TOUCH TARGETS -->
 <style>
 @media (max-width:600px){
   /* Make flat isometric diamonds taller on phones; pointer mapping follows the transform. */
-  #map{transform:scaleY(1.28);transform-origin:center}
+  #map{transform:none}
 }
 </style>
 <script>
@@ -34654,6 +34654,95 @@ console.log(
   };
 })();
 </script>
-<!-- END OF ASH CROWN V0.4.9.4 TOUCH TARGETS -->
+<!-- END OF ASH CROWN V0.4.9.5 TOUCH TARGETS -->
+
+<!-- ASH CROWN V0.4.9.5 FRONT VIEW -->
+<script>
+(()=>{
+  const tileSize=()=>68*scale;
+  cameraScale=function(){
+    scale=Math.min(canvas.width,canvas.height)/(N+0.25)/68*zoom;
+  };
+  project=function(x,y,h){
+    const p=rotateCell(x,y),t=tileSize(),c=(N-1)/2;
+    return {
+      x:canvas.width/2+panX+(p.x-c)*t,
+      y:canvas.height/2+panY+(p.y-c)*t-(h-2)*2*scale
+    };
+  };
+  diamond=function(c,x,y,fill,stroke=null,width=1){
+    polygon(c,[[x-34,y-34],[x+34,y-34],[x+34,y+34],[x-34,y+34]],fill,stroke,width);
+  };
+  drawTile=function(x,y){
+    const t=cell(x,y),p=pos(x,y),k=key(x,y);
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale,scale);
+    let color=terrainData[t.t][1];
+    if(t.t==="grass"&&(x+y)%2)color="#628e56";
+    rect(ctx,-34,-34,68,68,color);
+    if(t.h>2)rect(ctx,-34,-34,68,68,`rgba(255,240,190,${(t.h-2)*0.07})`);
+    if(t.h<2)rect(ctx,-34,-34,68,68,"rgba(0,0,0,.14)");
+    ctx.strokeStyle="#24382f";ctx.lineWidth=1.4;ctx.strokeRect(-34,-34,68,68);
+    if(t.t==="water"){line(ctx,-24,-10,18,-10,"#7fc7dc",3);line(ctx,-14,8,24,8,"#5da9c7",3);}
+    if(t.t==="bridge"){for(let i=-2;i<=2;i++)line(ctx,-28,i*12,28,i*12,"#7a5836",4);}
+    if(t.t==="road"){rect(ctx,-24,-4,18,7,"#b49b6d");rect(ctx,8,12,16,6,"#806f4e");}
+    if(t.t==="fort"){ctx.strokeStyle="#46525c";ctx.lineWidth=3;ctx.strokeRect(-24,-24,48,48);}
+    if(t.t==="forest"){polygon(ctx,[[0,-24],[-16,14],[16,14]],"#244f38","#173b2a");}
+    for(let i=0;i<t.h;i++)rect(ctx,-30+i*7,-30,5,3,"#f2d98c");
+    const u=active(),other=at(x,y);
+    if(phase==="player"&&mode==="move"&&reach.has(k)&&!other&&!origin)
+      diamond(ctx,0,0,"#389cda83","#89dcff",2);
+    if(danger&&dangerSet.has(k)&&phase!=="ended"){
+      const overlap=phase==="player"&&mode==="move"&&reach.has(k)&&!origin;
+      diamond(ctx,0,0,overlap?"#ab54d588":"#d5364855",overlap?"#ed9aff":"#e46668",2);
+    }
+    if(phase==="player"&&other&&mode==="attack"&&canAttack(u,other))
+      diamond(ctx,0,0,"#db464ea8","#ffb6a5",3);
+    if(phase==="player"&&other&&mode==="heal"&&canHeal(u,other))
+      diamond(ctx,0,0,"#45dc8199","#9ffbb9",3);
+    if(u&&u.x===x&&u.y===y&&phase!=="ended")
+      diamond(ctx,0,0,"#ffd25e38","#ffdc6f",3);
+    if(hover&&hover.x===x&&hover.y===y)
+      diamond(ctx,0,0,"#ffffff1c","#fff1c0",2.5);
+    ctx.restore();
+  };
+  const unrotate=(x,y)=>{
+    if(rot===1)return {x:y,y:N-1-x};
+    if(rot===2)return {x:N-1-x,y:N-1-y};
+    if(rot===3)return {x:N-1-y,y:x};
+    return {x,y};
+  };
+  hitTile=function(p){
+    const t=tileSize(),c=(N-1)/2;
+    const rx=Math.round((p.x-canvas.width/2-panX)/t+c);
+    const ry=Math.round((p.y-canvas.height/2-panY)/t+c);
+    let exact=null;
+    if(rx>=0&&ry>=0&&rx<N&&ry<N)exact=unrotate(rx,ry);
+    if(phase!=="player")return exact;
+    const u=active(),candidates=[];
+    if(mode==="move"&&!origin){
+      for(const k of reach.keys()){
+        const [x,y]=k.split(",").map(Number);
+        if(!at(x,y))candidates.push({x,y});
+      }
+    }else{
+      for(const v of alive()){
+        if((v.team!==u.team&&canAttack(u,v))||(mode==="heal"&&canHeal(u,v)))
+          candidates.push({x:v.x,y:v.y});
+      }
+    }
+    if(exact&&candidates.some(v=>v.x===exact.x&&v.y===exact.y))return exact;
+    let best=null,bestDistance=Infinity;
+    for(const v of candidates){
+      const q=pos(v.x,v.y),d=Math.hypot(p.x-q.x,p.y-q.y);
+      if(d<=t*0.9&&d<bestDistance){best=v;bestDistance=d;}
+    }
+    return best||exact;
+  };
+  const previousReset=resetCamera;
+  resetCamera=function(){previousReset();zoom=1;panX=0;panY=0;draw();};
+  resetCamera();
+})();
+</script>
+<!-- END OF ASH CROWN V0.4.9.5 FRONT VIEW -->
 </body>
 </html>
