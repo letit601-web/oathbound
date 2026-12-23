@@ -65,20 +65,20 @@ ok('battle fits one portrait screen', battle.scrollHeight === battle.innerHeight
 ok('battle board uses phone width', battle.board[0] >= 380 && battle.board[1] >= 500, battle.board.join('x'));
 ok('battle menu is the first thumb control', battle.firstControl === '전투 메뉴', battle.firstControl);
 ok('battle log starts collapsed on mobile', battle.logHidden);
-ok('front view camera starts at 100%', battle.zoom === 1, String(battle.zoom));
+ok('quarter view camera starts zoomed in', battle.zoom > 1.3 && battle.zoom < 1.45, String(battle.zoom));
 
-await page.screenshot({path:'/tmp/front-view.png'});
+await page.screenshot({path:'/tmp/convallaria-view.png'});
 const mapCheck = await page.evaluate(() => {
   const stones = [0,1,2].map(i => { buildMap(i); return map.flat().filter(c => c.t === 'stone').length; });
   buildMap(0); sortTiles(); render();
   const tile = [...reach.keys()].map(k => k.split(',').map(Number)).find(([x,y]) => !at(x,y));
   const q = pos(tile[0], tile[1]);
-  const snapped = hitTile({x:q.x, y:q.y + 11}); const dx=pos(1,0).x-pos(0,0).x; const dy=pos(0,1).y-pos(0,0).y;
+  const snapped = hitTile({x:q.x, y:q.y + 8}); const dx=pos(1,0).x-pos(0,0).x; const dy=pos(0,1).y-pos(0,0).y;
   return {stones, transform:getComputedStyle(document.getElementById('map')).transform,
     tile, snapped:snapped && [snapped.x,snapped.y], dx:Math.round(dx), dy:Math.round(dy)};
 });
 ok('stone obstacles are removed', mapCheck.stones.every(n => n === 0), JSON.stringify(mapCheck));
-ok('map uses front square grid', Math.abs(mapCheck.dx-mapCheck.dy)<=2 && mapCheck.transform==='none', JSON.stringify(mapCheck));
+ok('map uses fixed quarter view', mapCheck.dx>10 && mapCheck.dy>4 && mapCheck.dy<mapCheck.dx && mapCheck.transform==='none', JSON.stringify(mapCheck));
 ok('nearby tap snaps to reachable tile', JSON.stringify(mapCheck.tile) === JSON.stringify(mapCheck.snapped), JSON.stringify(mapCheck));
 
 // Tap a reachable empty tile and verify movement plus the command popup.
