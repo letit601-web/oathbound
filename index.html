@@ -34088,7 +34088,7 @@ console.log(
     ===================================================== */
 
     document.title =
-        "잿빛 왕관 · V0.4.9.1";
+        "잿빛 왕관 · V0.4.9.2";
 
     const versionLabel =
         document.querySelector("header .gold");
@@ -34101,7 +34101,7 @@ console.log(
 
                 /v0(?:\.\d+)+(?:\s*REBUILD|\s*R)?/i,
 
-                "V0.4.9.1"
+                "V0.4.9.2"
             );
     }
 
@@ -34111,7 +34111,7 @@ console.log(
 
     console.log(
 
-        "[Ash Crown] V0.4.9.1 MOBILE / iPhone"
+        "[Ash Crown] V0.4.9.2 MOBILE / iPhone"
     );
 
 })();
@@ -34181,7 +34181,7 @@ console.log(
                     <button data-ac49="settings">환경 설정</button>
                 </div>
                 <div class="ac49Hint">전투 중 ESC 또는 아래 메뉴 버튼으로 전투 메뉴를 엽니다.</div>
-                <div class="ac49Version">V0.4.9.1 · Mobile Edition</div>
+                <div class="ac49Version">V0.4.9.2 · Mobile Edition</div>
             </div>`;
         if (!menu.open) menu.showModal();
     }
@@ -34307,7 +34307,7 @@ console.log(
 <!-- END OF ASH CROWN V0.4.9 -->
 <!-- END OF ASH CROWN V0.4.6 CHAPTER EDITION -->
 
-<!-- ASH CROWN V0.4.9.1 MOBILE / iPhone -->
+<!-- ASH CROWN V0.4.9.2 MOBILE / iPhone -->
 <style>
 @media (max-width:600px){
   *{-webkit-tap-highlight-color:transparent}
@@ -34391,7 +34391,7 @@ console.log(
       const logBox=document.getElementById("logBox");
       if(logBox)logBox.hidden=true;
       const version=document.querySelector("header .gold");
-      if(version)version.textContent="TACTICAL RPG · V0.4.9.1";
+      if(version)version.textContent="TACTICAL RPG · V0.4.9.2";
     }
     requestAnimationFrame(()=>{try{resize();timeline();}catch(_){}});
   };
@@ -34503,7 +34503,54 @@ console.log(
   },true);
 })();
 </script>
-<!-- END OF ASH CROWN V0.4.9.1 MOBILE -->
+<!-- END OF ASH CROWN V0.4.9.2 MOBILE -->
 
+
+<!-- ASH CROWN V0.4.9.2 MOBILE COMMAND BAR -->
+<style>
+@media (max-width:600px){
+  /* Give the battlefield the space back: compact unit card + terrain chip. */
+  .layout{grid-template-rows:minmax(0,1fr) 104px}
+  aside>.panel:first-child{padding:6px 9px}
+  #info{line-height:1.25}
+  #info .name{font-size:16px}
+  #portrait{width:42px;height:42px}
+  #info .bar{margin:3px 0}
+  #info .stats{margin-top:3px;font-size:10.5px;gap:2px 6px}
+  #terrainInfo{max-width:58%;padding:4px 7px;font-size:10.5px;line-height:1.3;background:rgba(10,18,30,.82)}
+  #hint{padding:5px 7px;font-size:11.5px}
+  #board:has(#commandPopup[style*="block"]) #hint,
+  #board:has(#forecastPopup[style*="block"]) #hint{display:none}
+
+  /* The command menu is a slim bottom action bar, never a centre modal. */
+  #commandPopup{
+    left:7px!important;right:7px!important;top:auto!important;bottom:7px!important;
+    width:auto!important;max-width:none!important;max-height:none!important;
+    padding:5px;border-radius:10px;background:rgba(13,23,38,.94);
+    box-shadow:0 6px 20px rgba(0,0,0,.45);backdrop-filter:blur(6px)
+  }
+  #commandPopup .popupHeader,#commandPopup .popupHp{display:none!important}
+  #commandPopup .actions{flex-direction:row;gap:5px}
+  #commandPopup .actions button{
+    flex:1 1 0;width:auto;min-height:44px;padding:8px 4px;
+    text-align:center;font-size:14px;border:1px solid #526c89;border-radius:8px;
+    background:rgba(38,59,84,.92)
+  }
+  #commandPopup .actions button:hover:not(:disabled){padding-left:4px}
+  #commandPopup .actions button:hover:not(:disabled)::before{display:none}
+  #commandPopup .actions button:disabled{display:none!important}
+  #commandPopup #cancel{border-top:1px solid #526c89;margin-top:0}
+
+  /* Forecast/direction also dock to the bottom instead of covering units. */
+  #forecastPopup,#directionPopup{
+    left:7px!important;right:7px!important;top:auto!important;bottom:7px!important;
+    width:auto!important;max-width:none!important;max-height:48%!important;
+    padding:9px;border-radius:10px;background:rgba(13,23,38,.96)
+  }
+  #forecastPopup button,#directionPopup button{min-height:44px;font-size:14px}
+  #miniCommand{right:7px!important;left:auto!important;top:auto!important;bottom:44px!important;min-height:40px;padding:7px 12px}
+}
+</style>
+<!-- END OF ASH CROWN V0.4.9.2 MOBILE COMMAND BAR -->
 </body>
 </html>

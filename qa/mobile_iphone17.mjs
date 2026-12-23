@@ -87,11 +87,13 @@ const moved = await page.evaluate(id => {
     phase,
     mode,
     popupVisible: popup && getComputedStyle(popup).display !== 'none',
-    popupFits: popup && popup.getBoundingClientRect().left >= 0 && popup.getBoundingClientRect().right <= innerWidth
+    popupFits: popup && popup.getBoundingClientRect().left >= 0 && popup.getBoundingClientRect().right <= innerWidth,
+    popupHeight: popup ? Math.round(popup.getBoundingClientRect().height) : 0,
+    popupBottomGap: popup ? Math.round(document.getElementById('board').getBoundingClientRect().bottom - popup.getBoundingClientRect().bottom) : -1
   };
 }, moveTarget.unitId);
 ok('tap moves the active unit', moved.x === moveTarget.x && moved.y === moveTarget.y, JSON.stringify({ moveTarget, moved }));
-ok('command popup fits after moving', moved.popupVisible && moved.popupFits, JSON.stringify(moved));
+ok('command bar is slim and docked to board bottom', moved.popupVisible && moved.popupFits && moved.popupHeight <= 64 && moved.popupBottomGap <= 10, JSON.stringify(moved));
 
 // Wait and confirm control advances (facing selection was intentionally removed).
 await page.evaluate(() => document.getElementById('wait')?.click());
