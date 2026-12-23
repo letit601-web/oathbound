@@ -95,6 +95,34 @@ const moved = await page.evaluate(id => {
 ok('tap moves the active unit', moved.x === moveTarget.x && moved.y === moveTarget.y, JSON.stringify({ moveTarget, moved }));
 ok('command bar is slim and docked to board bottom', moved.popupVisible && moved.popupFits && moved.popupHeight <= 64 && moved.popupBottomGap <= 10, JSON.stringify(moved));
 
+// Forecast must fit without internal scrolling, with confirm visible immediately.
+const forecast = await page.evaluate(() => {
+  const unit = active();
+  const enemy = alive().find(v => v.team !== unit.team);
+  const spots = [[unit.x + 2, unit.y], [unit.x - 2, unit.y], [unit.x, unit.y + 2], [unit.x, unit.y - 2], [unit.x + 1, unit.y], [unit.x - 1, unit.y], [unit.x, unit.y + 1], [unit.x, unit.y - 1]];
+  const spot = spots.find(([x, y]) => {
+    if (!validCell(x, y) || at(x, y)) return false;
+    enemy.x = x; enemy.y = y;
+    return canAttack(unit, enemy);
+  });
+  mode = 'attack'; target = enemy.id; render();
+  const popup = document.getElementById('forecastPopup');
+  const confirm = document.getElementById('confirm');
+  const pr = popup.getBoundingClientRect();
+  const cr = confirm.getBoundingClientRect();
+  return {
+    visible: getComputedStyle(popup).display !== 'none',
+    height: Math.round(pr.height),
+    scrollHeight: popup.scrollHeight,
+    clientHeight: popup.clientHeight,
+    confirmVisible: cr.top >= pr.top && cr.bottom <= pr.bottom + 1,
+    confirmText: confirm.textContent.trim(), unit:[unit.x,unit.y,unit.weapon,unit.range], enemy:[enemy.x,enemy.y], can:canAttack(unit,enemy), mode, target, phase
+  };
+});
+ok('forecast fits without scrolling', forecast.visible && forecast.scrollHeight <= forecast.clientHeight + 1 && forecast.confirmVisible, JSON.stringify(forecast));
+await page.evaluate(() => document.getElementById('forecastBack')?.click());
+await wait(300);
+
 // Wait and confirm control advances (facing selection was intentionally removed).
 await page.evaluate(() => document.getElementById('wait')?.click());
 await wait(700);
